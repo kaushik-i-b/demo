@@ -14,7 +14,7 @@ from app.application.dto.search_profile import (
     InvestorSearchProfileUpdate,
 )
 from app.application.services.startup_service import StartupService
-from app.core.exceptions import ForbiddenError, NotFoundError
+from app.core.exceptions import ForbiddenError, NotFoundError, ValidationAppError
 from app.infrastructure.database.models import InvestorSearchProfile, User, UserRole
 from app.infrastructure.repositories.base import AsyncRepository
 
@@ -29,7 +29,16 @@ class SearchProfileService:
         user: User,
         payload: InvestorSearchProfileCreate,
     ) -> InvestorSearchProfile:
-        startup = await StartupService(self.session).get_for_user(user, payload.startup_id)
+        startup_id = payload.startup_id
+        if startup_id is None:
+            startups = await StartupService(self.session).list_for_user(
+                user,
+                PaginationParams(page=1, page_size=1),
+            )
+            if not startups.items:
+                raise ValidationAppError("Create a startup profile before saving an investor search")
+            startup_id = startups.items[0].id
+        startup = await StartupService(self.session).get_for_user(user, startup_id)
         data = payload.model_dump()
         data["startup_id"] = startup.id
         data["owner_id"] = user.id

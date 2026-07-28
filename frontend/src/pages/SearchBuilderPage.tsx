@@ -108,7 +108,12 @@ export function SearchBuilderPage() {
   }
 
   async function saveProfile(): Promise<SearchProfile> {
-    const body = payload();
+    // Ensure a startup exists and is linked before create/update.
+    const startup = await api.startup.getMine();
+    if (!startup?.id) {
+      throw new Error("Create your startup profile first, then build an investor search.");
+    }
+    const body = { ...payload(), startup_id: startup.id };
     const saved = body.id ? await api.searchProfiles.update(body.id, body) : await api.searchProfiles.create(body);
     setForm({ ...blankProfile, ...saved });
     return saved;
