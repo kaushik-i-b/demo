@@ -47,7 +47,8 @@ class PipelineService:
                 "note": "Pipeline entry created",
             }
         )
-        return entry
+        detailed = await self.pipeline.get_detail(entry.id)
+        return detailed or entry
 
     async def get_entry(self, entry_id: UUID) -> PipelineEntry:
         entry = await self.pipeline.get_detail(entry_id)
@@ -86,7 +87,8 @@ class PipelineService:
                 ),
                 user=user,
             )
-        return updated
+        detailed = await self.pipeline.get_detail(entry.id)
+        return detailed or updated
 
     async def board(self, startup_id: UUID) -> PipelineBoard:
         entries = await self.pipeline.list_for_startup(startup_id)

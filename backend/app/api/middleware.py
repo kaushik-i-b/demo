@@ -6,7 +6,7 @@ import time
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
+from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
@@ -138,6 +138,21 @@ def setup_exception_handlers(app: FastAPI) -> None:
                 "code": "validation_error",
                 "message": "Request validation failed",
                 "details": {"errors": exc.errors()},
+            },
+        )
+
+    @app.exception_handler(ResponseValidationError)
+    async def response_validation_error_handler(
+        request: Request,
+        exc: ResponseValidationError,
+    ) -> JSONResponse:
+        logger.exception("response_validation_error", path=request.url.path, error=str(exc))
+        return JSONResponse(
+            status_code=500,
+            content={
+                "code": "response_validation_error",
+                "message": "Server failed to serialize the response",
+                "details": {},
             },
         )
 

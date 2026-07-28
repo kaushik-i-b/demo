@@ -609,14 +609,17 @@ export const api = {
       return request<PipelineEntry>(`/pipeline/${id}`);
     },
     create(payload: { investor_id: ID; startup_id?: ID; status?: PipelineStatus }): Promise<PipelineEntry> {
-      return request<PipelineEntry>("/pipeline", {
-        method: "POST",
-        body: JSON.stringify({
-          investor_id: payload.investor_id,
-          startup_id: payload.startup_id ?? startupStorage.get(),
-          status: payload.status ?? "prospect",
-        }),
-      });
+      return (async () => {
+        const startupId = payload.startup_id ? String(payload.startup_id) : await requireStartupId();
+        return request<PipelineEntry>("/pipeline", {
+          method: "POST",
+          body: JSON.stringify({
+            investor_id: payload.investor_id,
+            startup_id: startupId,
+            status: payload.status ?? "prospect",
+          }),
+        });
+      })();
     },
     update(id: ID, payload: Partial<PipelineEntry>): Promise<PipelineEntry> {
       return request<PipelineEntry>(`/pipeline/${id}`, {
