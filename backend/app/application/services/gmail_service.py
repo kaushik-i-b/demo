@@ -50,8 +50,10 @@ class GmailService:
             "prompt": "consent",
             "state": state,
         }
+        url = f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
         return {
-            "authorization_url": f"{GOOGLE_AUTH_URL}?{urlencode(params)}",
+            "authorization_url": url,
+            "authorize_url": url,
             "state": state,
             "scopes": GMAIL_SCOPES,
         }
@@ -89,14 +91,44 @@ class GmailService:
         return await self._upsert_connection(user, email, token_data)
 
     async def status(self, user: User) -> dict:
+        settings = get_settings()
+        configured = bool(
+            settings.gmail_client_id
+            and settings.gmail_client_secret
+            and settings.gmail_redirect_uri
+        )
         connection = await self._active_connection(user.id)
+        if not configured:
+            return {
+                "connected": False,
+                "configured": False,
+                "email": None,
+                "scopes": [],
+                "token_expiry": None,
+                "redirect_uri": settings.gmail_redirect_uri,
+                "message": (
+                    "Gmail OAuth is not configured. Set GMAIL_CLIENT_ID, "
+                    "GMAIL_CLIENT_SECRET, and GMAIL_REDIRECT_URI, then restart the API."
+                ),
+            }
         if connection is None:
-            return {"connected": False, "email": None, "scopes": [], "token_expiry": None}
+            return {
+                "connected": False,
+                "configured": True,
+                "email": None,
+                "scopes": [],
+                "token_expiry": None,
+                "redirect_uri": settings.gmail_redirect_uri,
+                "message": "Connect Gmail to create drafts and approve sends.",
+            }
         return {
             "connected": True,
+            "configured": True,
             "email": connection.email,
             "scopes": connection.scopes or [],
             "token_expiry": connection.token_expiry,
+            "redirect_uri": settings.gmail_redirect_uri,
+            "message": None,
         }
 
     async def disconnect(self, user: User) -> None:

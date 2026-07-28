@@ -496,29 +496,67 @@ export const api = {
   },
 
   gmail: {
-    status(): Promise<GmailStatus> {
-      return request<GmailStatus>("/gmail/status");
+    async status(): Promise<GmailStatus> {
+      const raw = await request<Record<string, unknown>>("/gmail/status");
+      return {
+        connected: Boolean(raw.connected),
+        configured: raw.configured !== false,
+        email: (raw.email as string | null) ?? null,
+        expires_at: (raw.token_expiry as string | null) ?? (raw.expires_at as string | null) ?? null,
+        token_expiry: (raw.token_expiry as string | null) ?? null,
+        scopes: Array.isArray(raw.scopes) ? (raw.scopes as string[]) : [],
+        message: (raw.message as string | null) ?? null,
+        redirect_uri: (raw.redirect_uri as string | null) ?? null,
+      };
     },
-    authorizeUrl(): Promise<GmailAuthorizeUrl> {
-      return request<GmailAuthorizeUrl>("/gmail/authorize-url");
+    async authorizeUrl(): Promise<GmailAuthorizeUrl> {
+      const raw = await request<Record<string, unknown>>("/gmail/authorize-url");
+      const url = String(raw.authorize_url ?? raw.authorization_url ?? "");
+      if (!url) {
+        throw new ApiError("Gmail authorization URL was empty", 503, raw);
+      }
+      return {
+        authorize_url: url,
+        authorization_url: url,
+        state: raw.state as string | undefined,
+        scopes: Array.isArray(raw.scopes) ? (raw.scopes as string[]) : [],
+      };
     },
-    callback(payload: { code?: string; state?: string; [key: string]: unknown }): Promise<GmailStatus> {
-      return request<GmailStatus>("/gmail/callback", {
+    async callback(payload: { code?: string; state?: string; [key: string]: unknown }): Promise<GmailStatus> {
+      await request<Record<string, unknown>>("/gmail/callback", {
         method: "POST",
         body: JSON.stringify(payload),
       });
+      return this.status();
     },
     createDraft(payload: Partial<EmailDraft>): Promise<EmailDraft> {
       return request<EmailDraft>("/gmail/drafts", {
         method: "POST",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          to_email: payload.recipient_email ?? (payload as { to_email?: string }).to_email,
+          subject: payload.subject,
+          body: payload.body,
+          pipeline_entry_id: payload.pipeline_entry_id ?? null,
+          create_in_gmail: true,
+        }),
       });
     },
     approveSend(id: ID, payload?: Partial<EmailDraft>): Promise<EmailDraft> {
-      return request<EmailDraft>(`/gmail/drafts/${id}/approve-send`, {
-        method: "POST",
-        body: JSON.stringify(payload ?? {}),
-      });
+      return (async () => {
+        if (payload?.subject || payload?.body) {
+          await request(`/gmail/drafts/${id}`, {
+            method: "PATCH",
+            body: JSON.stringify({
+              subject: payload.subject,
+              body: payload.body,
+              to_email: payload.recipient_email,
+            }),
+          });
+        }
+        return request<EmailDraft>(`/gmail/drafts/${id}/approve-send`, {
+          method: "POST",
+        });
+      })();
     },
   },
 

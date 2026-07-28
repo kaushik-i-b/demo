@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CheckCircle2, Mail, Send } from "lucide-react";
+import { CheckCircle2, Mail, Send, Settings2 } from "lucide-react";
 import { api } from "../lib/api";
 import type { EmailDraft, GmailStatus } from "../types";
 import { Badge, Button, Input, Spinner, Textarea, useToast } from "../components/ui";
@@ -39,6 +39,14 @@ export function GmailPage() {
   }, [handledCallback, searchParams, setData, setSearchParams, toast]);
 
   async function connectGmail() {
+    if (status && status.configured === false) {
+      toast({
+        variant: "info",
+        title: "Gmail not configured",
+        description: "Set GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET on the API, then restart.",
+      });
+      return;
+    }
     setConnecting(true);
     try {
       const result = await api.gmail.authorizeUrl();
@@ -81,7 +89,7 @@ export function GmailPage() {
     if (!confirmed) return;
     setSending(true);
     try {
-      const sent = await api.gmail.approveSend(id, { subject, body });
+      const sent = await api.gmail.approveSend(id, { subject, body, recipient_email: recipientEmail || undefined });
       setDraft(sent);
       toast({ variant: "success", title: "Draft approved", description: sent.sent_at ? "The message was sent." : "The draft was approved for sending." });
     } catch (err) {
@@ -92,6 +100,7 @@ export function GmailPage() {
   }
 
   const connected = (status as GmailStatus | null)?.connected;
+  const configured = status?.configured !== false;
 
   return (
     <div className="page-shell">
@@ -100,7 +109,7 @@ export function GmailPage() {
         title="Connect Gmail and approve investor drafts."
         description="FundRaise AI creates drafts first. Nothing is sent until you review and approve the draft."
         action={
-          <Button variant={connected ? "outline" : "gold"} onClick={connectGmail} disabled={connecting}>
+          <Button variant={connected ? "outline" : "gold"} onClick={connectGmail} disabled={connecting || !configured}>
             {connecting ? <Spinner label="Connecting" /> : <><Mail className="h-4 w-4" /> {connected ? "Reconnect Gmail" : "Connect Gmail"}</>}
           </Button>
         }
@@ -109,7 +118,34 @@ export function GmailPage() {
       {loading ? <LoadingState label="Checking Gmail status" /> : null}
       {error ? <ErrorState message={error} onRetry={refresh} /> : null}
 
-      {!loading && !error ? (
+      {!loading && !error && !configured ? (
+        <Panel>
+          <div className="flex items-start gap-4">
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gold/20 text-forest">
+              <Settings2 className="h-6 w-6" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-display text-2xl font-bold text-forest">Gmail OAuth is not configured</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                {status?.message || "This environment has no Google OAuth client credentials, so Connect Gmail cannot start yet."}
+              </p>
+              <div className="mt-4 rounded-2xl bg-white/55 p-4 text-sm text-muted-foreground">
+                <p className="font-semibold text-forest">Set these on the API host, then restart:</p>
+                <ul className="mt-2 list-inside list-disc space-y-1">
+                  <li><code>GMAIL_CLIENT_ID</code></li>
+                  <li><code>GMAIL_CLIENT_SECRET</code></li>
+                  <li><code>GMAIL_REDIRECT_URI</code> (default <code>{status?.redirect_uri || "http://127.0.0.1:8000/gmail"}</code>)</li>
+                </ul>
+                <p className="mt-3">
+                  In Google Cloud Console, create an OAuth client, enable the Gmail API, and add the redirect URI above.
+                </p>
+              </div>
+            </div>
+          </div>
+        </Panel>
+      ) : null}
+
+      {!loading && !error && configured ? (
         <div className="grid gap-6 xl:grid-cols-[0.75fr_1.25fr]">
           <Panel>
             <h3 className="font-display text-2xl font-bold text-forest">Connection status</h3>
@@ -135,7 +171,7 @@ export function GmailPage() {
               <form className="mt-5 space-y-4" onSubmit={createDraft}>
                 <div className="grid gap-4 md:grid-cols-2">
                   <Field label="Recipient email">
-                    <Input type="email" value={recipientEmail} onChange={(event) => setRecipientEmail(event.target.value)} placeholder="partner@fund.com" />
+                    <Input type="email" value={recipientEmail} onChange={(event) => setRecipientEmail(event.target.value)} placeholder="partner@fund.com" required />
                   </Field>
                   <Field label="Recipient name">
                     <Input value={recipientName} onChange={(event) => setRecipientName(event.target.value)} placeholder="Partner name" />

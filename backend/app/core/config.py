@@ -50,7 +50,7 @@ class Settings(BaseSettings):
 
     gmail_client_id: str | None = None
     gmail_client_secret: str | None = None
-    gmail_redirect_uri: str | None = None
+    gmail_redirect_uri: str | None = "http://127.0.0.1:8000/gmail"
 
     upload_dir: str = "./uploads"
     max_upload_size_mb: int = 25
