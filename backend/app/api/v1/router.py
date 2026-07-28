@@ -8,13 +8,19 @@ from app.api.v1 import (
     crawler,
     dashboard,
     discovery,
+    gmail,
     investors,
     matches,
     outreach,
     pipeline,
     recommendations,
     search,
+    search_profiles,
+    smart_replies,
+    sourcing,
     startups,
+    workspace,
+    ws_sourcing,
 )
 
 api_router = APIRouter()
@@ -30,3 +36,9 @@ api_router.include_router(dashboard.router)
 api_router.include_router(search.router)
 api_router.include_router(admin.router)
 api_router.include_router(crawler.router)
+api_router.include_router(workspace.router)
+api_router.include_router(search_profiles.router)
+api_router.include_router(sourcing.router)
+api_router.include_router(gmail.router)
+api_router.include_router(smart_replies.router)
+api_router.include_router(ws_sourcing.router)
