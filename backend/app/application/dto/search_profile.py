@@ -11,7 +11,7 @@ from app.application.dto.common import ORMModel
 
 
 class InvestorSearchProfileBase(BaseModel):
-    startup_id: UUID
+    startup_id: UUID | None = None
     name: str = Field(min_length=1, max_length=255)
     investor_types: list[str] = Field(default_factory=list)
     funding_stages: list[str] = Field(default_factory=list)

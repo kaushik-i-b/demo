@@ -248,23 +248,35 @@ export const api = {
   },
 
   searchProfiles: {
-    async list(): Promise<SearchProfile[]> {
-      return unwrapList(await request<SearchProfile[] | Paginated<SearchProfile>>("/search-profiles"));
-    },
-    get(id: ID): Promise<SearchProfile> {
-      return request<SearchProfile>(`/search-profiles/${id}`);
-    },
     create(payload: Partial<SearchProfile>): Promise<SearchProfile> {
-      return request<SearchProfile>("/search-profiles", {
-        method: "POST",
-        body: JSON.stringify(cleanSearchProfile(payload)),
-      });
+      return (async () => {
+        const body = await toBackendSearchProfile(payload);
+        const created = await request<Record<string, unknown>>("/search-profiles", {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+        return fromBackendSearchProfile(created);
+      })();
     },
     update(id: ID, payload: Partial<SearchProfile>): Promise<SearchProfile> {
-      return request<SearchProfile>(`/search-profiles/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify(cleanSearchProfile(payload)),
-      });
+      return (async () => {
+        const body = await toBackendSearchProfile(payload, { forUpdate: true });
+        const updated = await request<Record<string, unknown>>(`/search-profiles/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify(body),
+        });
+        return fromBackendSearchProfile(updated);
+      })();
+    },
+    async list(): Promise<SearchProfile[]> {
+      const rows = unwrapList(
+        await request<Record<string, unknown>[] | Paginated<Record<string, unknown>>>("/search-profiles"),
+      );
+      return rows.map(fromBackendSearchProfile);
+    },
+    async get(id: ID): Promise<SearchProfile> {
+      const row = await request<Record<string, unknown>>(`/search-profiles/${id}`);
+      return fromBackendSearchProfile(row);
     },
     async remove(id: ID): Promise<void> {
       await request(`/search-profiles/${id}`, { method: "DELETE" });
@@ -273,15 +285,39 @@ export const api = {
 
   sourcing: {
     plan(payload: { search_profile_id?: ID; search_profile?: Partial<SearchProfile> } | Partial<SearchProfile>): Promise<SourcingPlan> {
-      return request<SourcingPlan>("/sourcing/plan", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
+      return (async () => {
+        const profileId =
+          (payload as { search_profile_id?: ID }).search_profile_id ??
+          (payload as Partial<SearchProfile>).id;
+        if (!profileId) {
+          throw new ApiError("search_profile_id is required to preview a sourcing plan", 400);
+        }
+        const response = await request<{
+          search_profile_id: ID;
+          startup_id: ID;
+          plan: SourcingPlan | Record<string, unknown>;
+        }>("/sourcing/plan", {
+          method: "POST",
+          body: JSON.stringify({ search_profile_id: profileId }),
+        });
+        const plan = (response.plan ?? {}) as SourcingPlan;
+        return {
+          ...plan,
+          search_profile_id: response.search_profile_id,
+          queries: (plan.queries as SourcingPlan["queries"]) ?? ((plan as { search_queries?: string[] }).search_queries ?? []),
+          sources: (plan.sources as SourcingPlan["sources"]) ?? ((plan as { sources_to_crawl?: string[] }).sources_to_crawl ?? []),
+          excludes: (plan.excludes as string[]) ?? ((plan as { excluded_domains?: string[] }).excluded_domains ?? []),
+          rules: (plan.rules as SourcingPlan["rules"]) ?? ((plan as { crawler_rules?: string[] }).crawler_rules ?? []),
+        };
+      })();
     },
     createJob(payload: { search_profile_id?: ID; plan?: SourcingPlan } | Partial<SourcingJob>): Promise<SourcingJob> {
+      const searchProfileId =
+        (payload as { search_profile_id?: ID }).search_profile_id ??
+        (payload as Partial<SourcingJob>).search_profile_id;
       return request<SourcingJob>("/sourcing/jobs", {
         method: "POST",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ search_profile_id: searchProfileId }),
       });
     },
     async listJobs(params?: { status?: string; search_profile_id?: ID }): Promise<SourcingJob[]> {
@@ -631,6 +667,88 @@ function cleanSearchProfile(payload: Partial<SearchProfile>): Partial<SearchProf
   delete clean.created_at;
   delete clean.updated_at;
   return clean;
+}
+
+async function toBackendSearchProfile(
+  payload: Partial<SearchProfile>,
+  options?: { forUpdate?: boolean },
+): Promise<Record<string, unknown>> {
+  const clean = cleanSearchProfile(payload);
+  const startupId = clean.startup_id ? String(clean.startup_id) : await requireStartupId();
+
+  const leadOrFollow = clean.lead_or_follow_on ?? null;
+  const body: Record<string, unknown> = {
+    name: clean.name,
+    investor_types: clean.investor_types ?? [],
+    funding_stages: clean.stages ?? [],
+    geographies: clean.geographies ?? [],
+    sectors: clean.sectors ?? [],
+    cheque_size_min: clean.check_size_min ?? null,
+    cheque_size_max: clean.check_size_max ?? null,
+    recent_activity_days: parseRecentActivityDays(clean.recent_activity),
+    accept_cold_applications: clean.accepts_cold_applications ?? null,
+    lead_investor: leadOrFollow === "lead" || leadOrFollow === "both" ? true : leadOrFollow === "follow_on" ? false : null,
+    follow_on_investor: leadOrFollow === "follow_on" || leadOrFollow === "both" ? true : leadOrFollow === "lead" ? false : null,
+    portfolio_similarity: clean.description ?? null,
+    preferred_thesis: clean.thesis ?? null,
+    keywords: clean.keywords ?? [],
+    exclude_keywords: clean.exclude_keywords ?? [],
+    exclude_domains: clean.exclude_domains ?? [],
+    max_crawl_depth: clean.max_depth ?? 2,
+    max_domains: clean.max_domains ?? 50,
+    is_active: clean.status ? clean.status !== "archived" : true,
+  };
+
+  if (!options?.forUpdate) {
+    body.startup_id = startupId;
+  }
+
+  // Drop undefined keys
+  Object.keys(body).forEach((key) => {
+    if (body[key] === undefined) delete body[key];
+  });
+  return body;
+}
+
+function fromBackendSearchProfile(raw: Record<string, unknown>): SearchProfile {
+  const lead = Boolean(raw.lead_investor);
+  const follow = Boolean(raw.follow_on_investor);
+  let lead_or_follow_on: SearchProfile["lead_or_follow_on"] = null;
+  if (lead && follow) lead_or_follow_on = "both";
+  else if (lead) lead_or_follow_on = "lead";
+  else if (follow) lead_or_follow_on = "follow_on";
+
+  return {
+    id: String(raw.id),
+    startup_id: raw.startup_id ? String(raw.startup_id) : null,
+    name: String(raw.name ?? ""),
+    description: (raw.portfolio_similarity as string | null) ?? null,
+    status: raw.is_active === false ? "archived" : "active",
+    investor_types: (raw.investor_types as SearchProfile["investor_types"]) ?? [],
+    stages: (raw.funding_stages as SearchProfile["stages"]) ?? [],
+    geographies: (raw.geographies as string[]) ?? [],
+    sectors: (raw.sectors as string[]) ?? [],
+    check_size_min: (raw.cheque_size_min as number | null) ?? null,
+    check_size_max: (raw.cheque_size_max as number | null) ?? null,
+    currency: "USD",
+    recent_activity: raw.recent_activity_days ? `${raw.recent_activity_days} days` : "",
+    accepts_cold_applications: (raw.accept_cold_applications as boolean | null) ?? null,
+    lead_or_follow_on,
+    thesis: (raw.preferred_thesis as string | null) ?? null,
+    keywords: (raw.keywords as string[]) ?? [],
+    exclude_keywords: (raw.exclude_keywords as string[]) ?? [],
+    exclude_domains: (raw.exclude_domains as string[]) ?? [],
+    max_depth: (raw.max_crawl_depth as number | null) ?? 2,
+    max_domains: (raw.max_domains as number | null) ?? 50,
+    created_at: raw.created_at as string | undefined,
+    updated_at: raw.updated_at as string | undefined,
+  };
+}
+
+function parseRecentActivityDays(value?: string | null): number | null {
+  if (!value) return null;
+  const match = String(value).match(/(\d+)/);
+  return match ? Number(match[1]) : null;
 }
 
 function normalizeDashboard(raw: Record<string, unknown>): DashboardStats {
