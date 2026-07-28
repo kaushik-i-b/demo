@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import re
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -22,7 +24,7 @@ from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError
 from app.infrastructure.database.models import (
     DiscoveredDomain,
     Investor,
-    InvestorMatch,
+    InvestorType,
     SourcingJob,
     SourcingJobEvent,
     SourcingJobStatus,
@@ -33,7 +35,10 @@ from app.infrastructure.database.models import (
     UserRole,
 )
 from app.infrastructure.database.session import AsyncSessionLocal
+from app.infrastructure.discovery.seed_catalog import filter_seed_investors, get_seed_by_domain
 from app.infrastructure.realtime.progress_hub import progress_hub
+
+logger = logging.getLogger(__name__)
 
 RUNNING_STATUSES = {
     SourcingJobStatus.QUEUED,
@@ -313,11 +318,29 @@ class SourcingJobService:
             if startup is None:
                 raise NotFoundError("Startup not found")
             await self._set_status(job, SourcingJobStatus.DISCOVERING, "Discovering investor domains")
-            domains = await self._discover_domains(job)
+            domains, discovery_meta = await self._discover_domains(job)
             job.domains_found = len(domains)
-            job.progress = {**(job.progress or {}), "domains": domains}
-            await self._emit(job, "discovering", "Domain discovery completed", {"count": len(domains)})
+            job.progress = {
+                **(job.progress or {}),
+                "domains": domains,
+                "discovery": discovery_meta,
+            }
+            await self._emit(
+                job,
+                "discovering",
+                "Domain discovery completed",
+                {"count": len(domains), **discovery_meta},
+            )
             await self.session.commit()
+
+            max_pages = max(
+                1,
+                int(
+                    (job.search_profile.max_crawl_depth if job.search_profile else None)
+                    or (job.plan or {}).get("search_profile", {}).get("max_crawl_depth")
+                    or 2
+                ),
+            )
 
             for domain in domains:
                 if not await self._continue_or_wait(job):
@@ -327,42 +350,73 @@ class SourcingJobService:
                     await self.session.commit()
                     continue
 
-                job.current_website = domain
-                await self._set_status(job, SourcingJobStatus.CRAWLING, f"Crawling {domain}")
-                await self._set_status(job, SourcingJobStatus.EXTRACTING, f"Extracting facts from {domain}")
-                crawl = await CrawlerService(self.session).crawl_url(
-                    domain,
-                    max_pages=max(1, int(job.search_profile.max_crawl_depth or 2)),
-                )
-                job.domains_crawled += 1
-                await self._set_status(job, SourcingJobStatus.VERIFYING, f"Verifying {domain}")
-                investor = await self._verified_investor(crawl)
-                if investor is None:
+                try:
+                    job.current_website = domain
+                    await self._set_status(job, SourcingJobStatus.CRAWLING, f"Crawling {domain}")
+                    await self._set_status(
+                        job, SourcingJobStatus.EXTRACTING, f"Extracting facts from {domain}"
+                    )
+                    crawl = await CrawlerService(self.session).crawl_url(
+                        f"https://{domain}",
+                        max_pages=max_pages,
+                    )
+                    job.domains_crawled += 1
+                    await self._set_status(job, SourcingJobStatus.VERIFYING, f"Verifying {domain}")
+                    investor = await self._verified_investor(crawl)
+                    if investor is not None:
+                        investor = await self._enrich_from_seed(investor, domain)
+                    if investor is None:
+                        investor = await self._upsert_seed_investor(domain)
+                        if investor is not None:
+                            await self._emit(
+                                job,
+                                "verifying",
+                                f"Using curated seed profile for {domain}",
+                                {"domain": domain, "source": "seed_catalog"},
+                            )
+                    if investor is None:
+                        await self._emit(
+                            job,
+                            "verifying",
+                            f"No verified investor profile for {domain}",
+                            {"domain": domain, "errors": crawl.get("errors") or []},
+                        )
+                        await self.session.commit()
+                        continue
+
+                    job.profiles_created += 1
+                    job.profiles_verified += 1
+                    await self._set_status(job, SourcingJobStatus.MATCHING, f"Scoring {investor.name}")
+                    result = await self._create_match_and_result(job, startup, investor)
+                    job.matches_created += 1 if result.match_id else 0
                     await self._emit(
                         job,
-                        "verifying",
-                        f"No verified investor profile for {domain}",
-                        {"domain": domain, "errors": crawl.get("errors") or []},
+                        "result",
+                        f"Published {investor.name}",
+                        {
+                            "result_id": str(result.id),
+                            "investor_id": str(investor.id),
+                            "match_score": result.match_score,
+                        },
+                    )
+                    await self.session.commit()
+                except Exception as domain_exc:  # noqa: BLE001 - continue remaining domains
+                    logger.exception("Sourcing domain failed for %s", domain)
+                    await self.session.rollback()
+                    job = await self._load_job(job_id)
+                    if job is None or job.status == SourcingJobStatus.CANCELLED:
+                        return
+                    startup = await self.session.get(Startup, job.startup_id)
+                    if startup is None:
+                        raise NotFoundError("Startup not found") from domain_exc
+                    await self._emit(
+                        job,
+                        "failed",
+                        f"Domain processing failed for {domain}",
+                        {"domain": domain, "error": str(domain_exc)},
                     )
                     await self.session.commit()
                     continue
-
-                job.profiles_created += 1
-                job.profiles_verified += 1
-                await self._set_status(job, SourcingJobStatus.MATCHING, f"Scoring {investor.name}")
-                result = await self._create_match_and_result(job, startup, investor)
-                job.matches_created += 1 if result.match_id else 0
-                await self._emit(
-                    job,
-                    "result",
-                    f"Published {investor.name}",
-                    {
-                        "result_id": str(result.id),
-                        "investor_id": str(investor.id),
-                        "match_score": result.match_score,
-                    },
-                )
-                await self.session.commit()
 
             if job.status != SourcingJobStatus.CANCELLED:
                 job.status = SourcingJobStatus.COMPLETED
@@ -396,14 +450,27 @@ class SourcingJobService:
         )
         return (await self.session.execute(stmt)).scalars().first()
 
-    async def _discover_domains(self, job: SourcingJob) -> list[str]:
+    async def _discover_domains(self, job: SourcingJob) -> tuple[list[str], dict]:
         plan = job.plan or {}
-        queries = [query for query in plan.get("queries", []) if isinstance(query, str)]
-        limit = max(1, int(plan.get("search_profile", {}).get("max_domains") or 50))
+        queries = self._plan_queries(plan)
+        profile = job.search_profile
+        limit = max(
+            1,
+            int(
+                (plan.get("search_profile") or {}).get("max_domains")
+                or (profile.max_domains if profile else None)
+                or 50
+            ),
+        )
         per_query = max(3, min(10, limit // max(len(queries), 1) + 1))
         domains: list[str] = []
+        search_hits = 0
+        search_errors: list[str] = []
+
         for query in queries:
-            results = await self._search_duckduckgo(query, per_query)
+            results, error = await self._search_duckduckgo(query, per_query)
+            if error:
+                search_errors.append(error)
             for item in results:
                 url = item.get("href") or item.get("url")
                 domain = DiscoveryService.normalized_domain(url)
@@ -411,21 +478,144 @@ class SourcingJobService:
                     continue
                 if self._domain_is_excluded(job, domain):
                     continue
-                await self._record_discovery(job, domain, url or f"https://{domain}", query, item)
+                await self._record_discovery(
+                    job,
+                    domain,
+                    url or f"https://{domain}",
+                    query,
+                    item,
+                    source="duckduckgo",
+                )
                 domains.append(domain)
+                search_hits += 1
                 if len(domains) >= limit:
-                    return domains
+                    break
+            if len(domains) >= limit:
+                break
+
+        source = "duckduckgo"
+        if len(domains) < limit:
+            existing = await self._domains_from_existing_investors(job, limit - len(domains))
+            for domain in existing:
+                if domain not in domains:
+                    await self._record_discovery(
+                        job,
+                        domain,
+                        f"https://{domain}",
+                        "existing_investor_index",
+                        {"title": domain},
+                        source="existing_investors",
+                    )
+                    domains.append(domain)
+            if existing:
+                source = "duckduckgo+existing" if search_hits else "existing_investors"
+
+        if len(domains) < max(5, min(limit, 12)) or not domains:
+            needed = max(limit - len(domains), max(8, min(limit, 20)))
+            seed_items = filter_seed_investors(
+                sectors=list(profile.sectors or []) if profile else list((plan.get("startup") or {}).get("sectors") or []),
+                stages=list(profile.funding_stages or []) if profile else [],
+                geographies=list(profile.geographies or [])
+                if profile
+                else [str((plan.get("startup") or {}).get("geography") or "")],
+                investor_types=list(profile.investor_types or []) if profile else [],
+                exclude_domains=list((plan.get("excluded_domains") or [])),
+                limit=needed + len(domains),
+            )
+            added = 0
+            for item in seed_items:
+                domain = str(item["domain"]).lower()
+                if domain in domains or self._domain_is_excluded(job, domain):
+                    continue
+                await self._record_discovery(
+                    job,
+                    domain,
+                    item.get("website") or f"https://{domain}",
+                    "seed_catalog",
+                    {"title": item.get("name"), "body": item.get("investment_thesis")},
+                    source="seed_catalog",
+                )
+                domains.append(domain)
+                added += 1
+                if len(domains) >= limit:
+                    break
+            if added:
+                source = "seed_catalog" if not search_hits else f"{source}+seed_catalog"
+                await self._emit(
+                    job,
+                    "discovering",
+                    "Live search returned few domains; using curated seed investors",
+                    {
+                        "seed_added": added,
+                        "search_hits": search_hits,
+                        "search_errors": search_errors[:5],
+                    },
+                )
+
+        meta = {
+            "source": source,
+            "search_hits": search_hits,
+            "search_errors": search_errors[:5],
+            "queries_used": len(queries),
+        }
+        return domains[:limit], meta
+
+    @staticmethod
+    def _plan_queries(plan: dict) -> list[str]:
+        queries: list[str] = []
+        for item in plan.get("queries") or []:
+            if isinstance(item, str) and item.strip():
+                queries.append(item.strip())
+            elif isinstance(item, dict):
+                value = item.get("query") or item.get("text") or item.get("q")
+                if isinstance(value, str) and value.strip():
+                    queries.append(value.strip())
+        return list(dict.fromkeys(queries))
+
+    async def _domains_from_existing_investors(self, job: SourcingJob, limit: int) -> list[str]:
+        if limit <= 0:
+            return []
+        stmt = (
+            select(Investor.domain)
+            .where(
+                Investor.domain.is_not(None),
+                Investor.is_blacklisted.is_(False),
+            )
+            .order_by(Investor.confidence_score.desc().nullslast(), Investor.updated_at.desc())
+            .limit(limit * 3)
+        )
+        rows = (await self.session.execute(stmt)).scalars().all()
+        domains: list[str] = []
+        for domain in rows:
+            cleaned = DiscoveryService.normalized_domain(domain) or str(domain).lower()
+            if not cleaned or self._domain_is_excluded(job, cleaned):
+                continue
+            if cleaned not in domains:
+                domains.append(cleaned)
+            if len(domains) >= limit:
+                break
         return domains
 
-    async def _search_duckduckgo(self, query: str, max_results: int) -> list[dict]:
+    async def _search_duckduckgo(self, query: str, max_results: int) -> tuple[list[dict], str | None]:
         def run() -> list[dict]:
-            with DDGS() as ddgs:
-                return list(ddgs.text(query, max_results=max_results))
+            last_error: Exception | None = None
+            for backend in ("api", "html", "lite"):
+                try:
+                    with DDGS() as ddgs:
+                        return list(ddgs.text(query, max_results=max_results, backend=backend))
+                except Exception as exc:  # noqa: BLE001 - probe alternate backends
+                    last_error = exc
+                    continue
+            if last_error is not None:
+                raise last_error
+            return []
 
         try:
-            return await asyncio.to_thread(run)
-        except Exception:
-            return []
+            results = await asyncio.to_thread(run)
+            return results, None
+        except Exception as exc:  # noqa: BLE001 - discovery must degrade gracefully
+            logger.warning("DuckDuckGo search failed for %r: %s", query, exc)
+            return [], f"{type(exc).__name__}: {exc}"
 
     async def _record_discovery(
         self,
@@ -434,6 +624,8 @@ class SourcingJobService:
         url: str,
         query: str,
         item: dict,
+        *,
+        source: str = "duckduckgo",
     ) -> None:
         existing = (
             await self.session.execute(select(DiscoveredDomain).where(DiscoveredDomain.domain == domain))
@@ -449,10 +641,74 @@ class SourcingJobService:
                 query_used=query,
                 startup_id=job.startup_id,
                 status="pending",
-                source="duckduckgo",
+                source=source,
             )
         )
         await self.session.flush()
+
+    async def _upsert_seed_investor(self, domain: str) -> Investor | None:
+        seed = get_seed_by_domain(domain)
+        if seed is None:
+            return None
+        investor = (
+            await self.session.execute(select(Investor).where(Investor.domain == domain))
+        ).scalars().first()
+        if investor is None:
+            investor = Investor(
+                name=seed["name"],
+                slug=await self._unique_investor_slug(seed["name"]),
+                investor_type=self._investor_type(seed.get("investor_type")),
+                domain=domain,
+            )
+            self.session.add(investor)
+        investor.website = seed.get("website") or investor.website or f"https://{domain}"
+        investor.description = investor.description or seed.get("investment_thesis")
+        investor.investment_thesis = investor.investment_thesis or seed.get("investment_thesis")
+        investor.sectors = investor.sectors or list(seed.get("sectors") or [])
+        investor.stages = investor.stages or list(seed.get("stages") or [])
+        investor.geographies = investor.geographies or list(seed.get("geographies") or [])
+        investor.check_size_min = investor.check_size_min or seed.get("check_size_min")
+        investor.check_size_max = investor.check_size_max or seed.get("check_size_max")
+        investor.public_email = investor.public_email or seed.get("public_email")
+        source_urls = investor.source_urls or []
+        website = investor.website or f"https://{domain}"
+        if website not in source_urls:
+            source_urls = [*source_urls, website]
+        investor.source_urls = source_urls
+        investor.confidence_score = max(float(investor.confidence_score or 0.0), 0.72)
+        investor.raw_data = {
+            **(investor.raw_data or {}),
+            "seed_catalog": True,
+            "seed": {
+                "name": seed["name"],
+                "domain": domain,
+                "source": "seed_catalog",
+            },
+        }
+        await self.session.flush()
+        await self.session.refresh(investor)
+        return investor
+
+    async def _unique_investor_slug(self, name: str) -> str:
+        base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "investor"
+        candidate = base
+        index = 2
+        while True:
+            existing = (
+                await self.session.execute(select(Investor.id).where(Investor.slug == candidate))
+            ).scalar_one_or_none()
+            if existing is None:
+                return candidate
+            candidate = f"{base}-{index}"
+            index += 1
+
+    @staticmethod
+    def _investor_type(value: object) -> InvestorType:
+        cleaned = str(value or "unknown").lower()
+        try:
+            return InvestorType(cleaned)
+        except ValueError:
+            return InvestorType.UNKNOWN
 
     async def _verified_investor(self, crawl: dict) -> Investor | None:
         investor_id = crawl.get("investor_id")
@@ -478,6 +734,12 @@ class SourcingJobService:
         startup: Startup,
         investor: Investor,
     ) -> SourcingResult:
+        stmt = (
+            select(Investor)
+            .where(Investor.id == investor.id)
+            .options(selectinload(Investor.portfolio_companies))
+        )
+        investor = (await self.session.execute(stmt)).scalars().first() or investor
         matching = MatchingService(self.session)
         _, breakdown = matching.score(startup, investor)
         match = await matching._upsert_match(
@@ -517,6 +779,30 @@ class SourcingJobService:
         await self.session.flush()
         await self.session.refresh(result)
         return result
+
+    async def _enrich_from_seed(self, investor: Investor, domain: str) -> Investor:
+        seed = get_seed_by_domain(domain)
+        if seed is None:
+            return investor
+        # Prefer curated firm name when crawl captured a marketing page title.
+        if seed.get("name") and (
+            not investor.name
+            or len(investor.name) > 48
+            or "|" in investor.name
+            or investor.name.lower() == domain
+        ):
+            investor.name = seed["name"]
+        investor.sectors = investor.sectors or list(seed.get("sectors") or [])
+        investor.stages = investor.stages or list(seed.get("stages") or [])
+        investor.geographies = investor.geographies or list(seed.get("geographies") or [])
+        investor.investment_thesis = investor.investment_thesis or seed.get("investment_thesis")
+        investor.description = investor.description or seed.get("investment_thesis")
+        investor.check_size_min = investor.check_size_min or seed.get("check_size_min")
+        investor.check_size_max = investor.check_size_max or seed.get("check_size_max")
+        if not investor.source_urls and investor.website:
+            investor.source_urls = [investor.website]
+        await self.session.flush()
+        return investor
 
     async def _set_status(
         self,

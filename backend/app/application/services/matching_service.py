@@ -6,7 +6,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -231,15 +231,24 @@ class MatchingService:
         return score, {"matched_terms": matched}
 
     @staticmethod
+    def _portfolio_companies(investor: Investor) -> list:
+        """Avoid sync lazy-loads under AsyncSession (greenlet_spawn errors)."""
+        state = inspect(investor)
+        if "portfolio_companies" in state.unloaded:
+            return []
+        return list(investor.portfolio_companies or [])
+
+    @staticmethod
     def _portfolio_score(startup: Startup, investor: Investor) -> tuple[float, dict]:
         startup_terms = set(startup.sectors or []) | MatchingService._tokens(
             startup.product_description
         )
-        if not startup_terms or not investor.portfolio_companies:
+        companies = MatchingService._portfolio_companies(investor)
+        if not startup_terms or not companies:
             return 0.0, {"reason": "missing portfolio data"}
         best_score = 0.0
         best_company = None
-        for company in investor.portfolio_companies:
+        for company in companies:
             company_terms = MatchingService._tokens(
                 " ".join([company.sector or "", company.description or ""])
             )
@@ -299,7 +308,7 @@ class MatchingService:
                     "sector": company.sector,
                     "description": company.description,
                 }
-                for company in investor.portfolio_companies
+                for company in MatchingService._portfolio_companies(investor)
             ],
         }
 
