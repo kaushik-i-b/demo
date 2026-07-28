@@ -1,5 +1,6 @@
 import type {
   AdminStats,
+  AuthResponse,
   AuthTokens,
   DashboardStats,
   DiscoveredDomain,
@@ -22,8 +23,9 @@ import type {
   User,
 } from "../types";
 
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1";
+const API_URL = import.meta.env.VITE_API_URL ?? "/api/v1";
 const TOKEN_KEY = "fundraise_ai_access_token";
+const STARTUP_KEY = "fundraise_ai_startup_id";
 
 type QueryValue = string | number | boolean | null | undefined;
 
@@ -53,19 +55,63 @@ function queryString(params?: Record<string, QueryValue | QueryValue[]>): string
   return text ? `?${text}` : "";
 }
 
+function formatDetail(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item === "object" && "msg" in item) {
+          const loc = Array.isArray((item as { loc?: unknown }).loc)
+            ? (item as { loc: unknown[] }).loc.join(".")
+            : "";
+          return `${loc ? `${loc}: ` : ""}${(item as { msg: string }).msg}`;
+        }
+        return JSON.stringify(item);
+      })
+      .join("; ");
+  }
+  if (detail && typeof detail === "object" && "message" in detail) {
+    return String((detail as { message: unknown }).message);
+  }
+  try {
+    return JSON.stringify(detail);
+  } catch {
+    return "Request failed";
+  }
+}
+
 function getToken(): string | null {
   return window.localStorage.getItem(TOKEN_KEY);
 }
 
 async function parseResponse<T>(response: Response): Promise<T> {
-  const isJson = response.headers.get("content-type")?.includes("application/json");
+  const contentType = response.headers.get("content-type") ?? "";
+  const isJson = contentType.includes("application/json");
   const payload = isJson ? await response.json().catch(() => null) : await response.text();
 
   if (!response.ok) {
-    const message =
-      typeof payload === "object" && payload && "detail" in payload
-        ? String((payload as { detail: unknown }).detail)
-        : response.statusText || "Request failed";
+    let message = response.statusText || "Request failed";
+    if (typeof payload === "object" && payload) {
+      if ("detail" in payload) {
+        message = formatDetail((payload as { detail: unknown }).detail);
+      } else if ("message" in payload) {
+        message = formatDetail((payload as { message: unknown }).message);
+        const details = (payload as { details?: unknown }).details;
+        if (details) {
+          const extra = formatDetail(
+            typeof details === "object" && details && "errors" in (details as object)
+              ? (details as { errors: unknown }).errors
+              : details,
+          );
+          if (extra && extra !== "{}" && extra !== "[]") {
+            message = `${message}: ${extra}`;
+          }
+        }
+      }
+    } else if (typeof payload === "string" && payload) {
+      message = payload.slice(0, 300);
+    }
     throw new ApiError(message, response.status, payload);
   }
 
@@ -77,27 +123,47 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   const isFormData = options.body instanceof FormData;
 
-  if (!headers.has("Content-Type") && !isFormData) {
+  if (!headers.has("Content-Type") && !isFormData && options.body !== undefined) {
     headers.set("Content-Type", "application/json");
   }
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiError("Network error — unable to reach the API", 0);
+  }
 
   return parseResponse<T>(response);
 }
 
-function unwrapList<T>(payload: T[] | Paginated<T> | { results?: T[]; data?: T[] }): T[] {
+function unwrapList<T>(payload: T[] | Paginated<T> | { results?: T[]; data?: T[]; columns?: Record<string, T[]> }): T[] {
   if (Array.isArray(payload)) return payload;
   if ("items" in payload && Array.isArray(payload.items)) return payload.items;
   if ("results" in payload && Array.isArray(payload.results)) return payload.results;
   if ("data" in payload && Array.isArray(payload.data)) return payload.data;
+  if ("columns" in payload && payload.columns) {
+    return Object.values(payload.columns).flat();
+  }
   return [];
+}
+
+function normalizeAuth(payload: AuthResponse | AuthTokens): AuthTokens {
+  if ("tokens" in payload && payload.tokens) {
+    return {
+      access_token: payload.tokens.access_token,
+      refresh_token: payload.tokens.refresh_token,
+      token_type: payload.tokens.token_type ?? "bearer",
+      user: payload.user,
+    };
+  }
+  return payload as AuthTokens;
 }
 
 export const tokenStorage = {
@@ -111,23 +177,44 @@ export const tokenStorage = {
   },
 };
 
+export const startupStorage = {
+  get(): string | null {
+    return window.localStorage.getItem(STARTUP_KEY);
+  },
+  set(id: string) {
+    window.localStorage.setItem(STARTUP_KEY, id);
+  },
+  clear() {
+    window.localStorage.removeItem(STARTUP_KEY);
+  },
+};
+
+async function requireStartupId(): Promise<string> {
+  const existing = startupStorage.get();
+  if (existing) return existing;
+  const mine = await api.startup.getMine();
+  if (!mine?.id) {
+    throw new ApiError("Create a startup profile first", 400);
+  }
+  startupStorage.set(String(mine.id));
+  return String(mine.id);
+}
+
 export const api = {
   auth: {
     async login(email: string, password: string): Promise<AuthTokens> {
-      const form = new URLSearchParams();
-      form.set("username", email);
-      form.set("password", password);
-      return request<AuthTokens>("/auth/login", {
+      const payload = await request<AuthResponse>("/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: form,
+        body: JSON.stringify({ email, password }),
       });
+      return normalizeAuth(payload);
     },
-    register(payload: { email: string; password: string; full_name: string }): Promise<AuthTokens | User> {
-      return request<AuthTokens | User>("/auth/register", {
+    async register(payload: { email: string; password: string; full_name: string }): Promise<AuthTokens> {
+      const result = await request<AuthResponse>("/auth/register", {
         method: "POST",
         body: JSON.stringify(payload),
       });
+      return normalizeAuth(result);
     },
     me(): Promise<User> {
       return request<User>("/auth/me");
@@ -135,47 +222,85 @@ export const api = {
   },
 
   dashboard: {
-    get(): Promise<DashboardStats> {
-      return request<DashboardStats>("/dashboard");
+    async get(): Promise<DashboardStats> {
+      const startupId = startupStorage.get();
+      const raw = await request<Record<string, unknown>>(
+        `/dashboard/overview${queryString({ startup_id: startupId })}`,
+      );
+      return normalizeDashboard(raw);
     },
   },
 
   startup: {
     async getMine(): Promise<Startup | null> {
-      const startups = await request<Startup[] | Paginated<Startup> | Startup>("/startups/me");
-      if (Array.isArray(startups)) return startups[0] ?? null;
-      if ("items" in startups) return startups.items[0] ?? null;
-      return startups;
+      const page = await request<Paginated<Startup> | Startup[]>("/startups?page_size=1");
+      const items = unwrapList(page);
+      const startup = items[0] ?? null;
+      if (startup?.id) startupStorage.set(String(startup.id));
+      return startup;
     },
-    save(payload: Partial<Startup>): Promise<Startup> {
-      return request<Startup>("/startups/me", {
-        method: "PUT",
-        body: JSON.stringify(payload),
-      });
+    async save(payload: Partial<Startup>): Promise<Startup> {
+      const currentId = payload.id ? String(payload.id) : startupStorage.get();
+      const body = { ...payload };
+      delete (body as { id?: unknown }).id;
+      delete (body as { owner_id?: unknown }).owner_id;
+      delete (body as { created_at?: unknown }).created_at;
+      delete (body as { updated_at?: unknown }).updated_at;
+      delete (body as { ai_summary?: unknown }).ai_summary;
+
+      const saved = currentId
+        ? await request<Startup>(`/startups/${currentId}`, {
+            method: "PATCH",
+            body: JSON.stringify(body),
+          })
+        : await request<Startup>("/startups", {
+            method: "POST",
+            body: JSON.stringify(body),
+          });
+      if (saved.id) startupStorage.set(String(saved.id));
+      return saved;
     },
-    upload(kind: "pitch_deck" | "one_pager", file: File): Promise<Startup> {
+    async upload(kind: "pitch_deck" | "one_pager", file: File): Promise<Startup> {
+      const startupId = await requireStartupId();
       const form = new FormData();
       form.set("kind", kind);
       form.set("file", file);
-      return request<Startup>("/startups/me/uploads", {
+      return request<Startup>(`/startups/${startupId}/upload`, {
         method: "POST",
         body: form,
       });
     },
-    summarize(): Promise<Startup> {
-      return request<Startup>("/startups/me/summarize", { method: "POST" });
+    async summarize(): Promise<Startup> {
+      const startupId = await requireStartupId();
+      await request(`/startups/${startupId}/summarize`, {
+        method: "POST",
+        body: JSON.stringify({ refresh_embedding: true }),
+      });
+      return request<Startup>(`/startups/${startupId}`);
     },
   },
 
   discovery: {
-    run(payload: { startup_id?: ID; sectors?: string[]; geographies?: string[]; limit?: number }): Promise<DiscoveryRun> {
-      return request<DiscoveryRun>("/discovery/run", {
+    async run(payload: { startup_id?: ID; sectors?: string[]; geographies?: string[]; limit?: number }): Promise<DiscoveryRun> {
+      const startupId = payload.startup_id ? String(payload.startup_id) : await requireStartupId();
+      const domains = await request<DiscoveredDomain[]>("/discovery/run", {
         method: "POST",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          startup_id: startupId,
+          max_results_per_query: payload.limit ?? 10,
+        }),
       });
+      return {
+        queries: [],
+        domains,
+      };
     },
     async list(params?: { status?: string; query?: string }): Promise<DiscoveredDomain[]> {
-      return unwrapList(await request<DiscoveredDomain[] | Paginated<DiscoveredDomain>>(`/discovery/domains${queryString(params)}`));
+      return unwrapList(
+        await request<DiscoveredDomain[] | Paginated<DiscoveredDomain>>(
+          `/discovery/domains${queryString({ status: params?.status, page_size: 100 })}`,
+        ),
+      );
     },
   },
 
@@ -188,7 +313,17 @@ export const api = {
       geography?: string;
       min_confidence?: number;
     }): Promise<Investor[]> {
-      return unwrapList(await request<Investor[] | Paginated<Investor>>(`/investors${queryString(params)}`));
+      return unwrapList(
+        await request<Investor[] | Paginated<Investor>>(
+          `/investors${queryString({
+            query: params?.q,
+            stage: params?.stage,
+            sector: params?.sector,
+            geography: params?.geography,
+            page_size: 50,
+          })}`,
+        ),
+      );
     },
     get(idOrSlug: ID): Promise<Investor> {
       return request<Investor>(`/investors/${idOrSlug}`);
@@ -196,20 +331,29 @@ export const api = {
   },
 
   matches: {
-    run(startup_id?: ID): Promise<{ job?: Job; matches?: InvestorMatch[] }> {
-      return request<{ job?: Job; matches?: InvestorMatch[] }>("/matches/run", {
+    async run(startup_id?: ID): Promise<{ job?: Job; matches?: InvestorMatch[] }> {
+      const id = startup_id ? String(startup_id) : await requireStartupId();
+      const result = await request<{ startup_id: ID; matches: InvestorMatch[] }>("/matches/refresh", {
         method: "POST",
-        body: JSON.stringify({ startup_id }),
+        body: JSON.stringify({ startup_id: id, limit: 50, explain: true }),
       });
+      return { matches: result.matches };
     },
     async list(startup_id?: ID): Promise<InvestorMatch[]> {
-      return unwrapList(await request<InvestorMatch[] | Paginated<InvestorMatch>>(`/matches${queryString({ startup_id })}`));
+      const id = startup_id ? String(startup_id) : await requireStartupId();
+      return unwrapList(await request<InvestorMatch[] | Paginated<InvestorMatch>>(`/matches/startups/${id}`));
     },
   },
 
   pipeline: {
     async list(): Promise<PipelineEntry[]> {
-      return unwrapList(await request<PipelineEntry[] | Paginated<PipelineEntry>>("/pipeline"));
+      const startupId = await requireStartupId();
+      const board = await request<{ columns?: Record<string, PipelineEntry[]>; entries?: PipelineEntry[] }>(
+        `/pipeline/startups/${startupId}/board`,
+      );
+      if (board.entries) return board.entries;
+      if (board.columns) return Object.values(board.columns).flat();
+      return unwrapList(board as unknown as PipelineEntry[]);
     },
     get(id: ID): Promise<PipelineEntry> {
       return request<PipelineEntry>(`/pipeline/${id}`);
@@ -217,7 +361,11 @@ export const api = {
     create(payload: { investor_id: ID; startup_id?: ID; status?: PipelineStatus }): Promise<PipelineEntry> {
       return request<PipelineEntry>("/pipeline", {
         method: "POST",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          investor_id: payload.investor_id,
+          startup_id: payload.startup_id ?? startupStorage.get(),
+          status: payload.status ?? "prospect",
+        }),
       });
     },
     update(id: ID, payload: Partial<PipelineEntry>): Promise<PipelineEntry> {
@@ -227,9 +375,9 @@ export const api = {
       });
     },
     move(id: ID, payload: { status: PipelineStatus; position: number }): Promise<PipelineEntry> {
-      return request<PipelineEntry>(`/pipeline/${id}/move`, {
-        method: "POST",
-        body: JSON.stringify(payload),
+      return request<PipelineEntry>(`/pipeline/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: payload.status, position: payload.position }),
       });
     },
     addActivity(id: ID, payload: Partial<PipelineActivity>): Promise<PipelineActivity> {
@@ -259,13 +407,26 @@ export const api = {
       });
     },
     async list(params?: { pipeline_entry_id?: ID; outreach_type?: OutreachType }): Promise<OutreachMessage[]> {
-      return unwrapList(await request<OutreachMessage[] | Paginated<OutreachMessage>>(`/outreach${queryString(params)}`));
+      if (!params?.pipeline_entry_id) return [];
+      return unwrapList(
+        await request<OutreachMessage[] | Paginated<OutreachMessage>>(
+          `/outreach/pipeline/${params.pipeline_entry_id}`,
+        ),
+      );
     },
   },
 
   recommendations: {
     async list(params?: { category?: string; include_dismissed?: boolean }): Promise<Recommendation[]> {
-      return unwrapList(await request<Recommendation[] | Paginated<Recommendation>>(`/recommendations${queryString(params)}`));
+      const startupId = await requireStartupId();
+      return unwrapList(
+        await request<Recommendation[] | Paginated<Recommendation>>(
+          `/recommendations/startups/${startupId}${queryString({
+            category: params?.category,
+            include_dismissed: params?.include_dismissed,
+          })}`,
+        ),
+      );
     },
     dismiss(id: ID): Promise<Recommendation> {
       return request<Recommendation>(`/recommendations/${id}/dismiss`, { method: "POST" });
@@ -274,19 +435,29 @@ export const api = {
 
   search: {
     async query(q: string, filters?: { type?: string; limit?: number }): Promise<SearchResult[]> {
-      return unwrapList(await request<SearchResult[] | Paginated<SearchResult>>(`/search${queryString({ q, ...filters })}`));
+      return unwrapList(
+        await request<SearchResult[] | Paginated<SearchResult>>(
+          `/search${queryString({ q, entity_type: filters?.type, limit: filters?.limit ?? 20 })}`,
+        ),
+      );
     },
   },
 
   admin: {
-    stats(): Promise<AdminStats> {
-      return request<AdminStats>("/admin/stats");
+    async stats(): Promise<AdminStats> {
+      const raw = await request<Record<string, unknown>>("/admin/stats");
+      return normalizeAdminStats(raw);
     },
-    health(): Promise<AdminStats["health"]> {
-      return request<AdminStats["health"]>("/admin/health");
+    async health(): Promise<AdminStats["health"]> {
+      const stats = await this.stats();
+      return stats.health;
     },
     async jobs(params?: { status?: string; type?: JobType }): Promise<Job[]> {
-      return unwrapList(await request<Job[] | Paginated<Job>>(`/admin/jobs${queryString(params)}`));
+      return unwrapList(
+        await request<Job[] | Paginated<Job>>(
+          `/admin/jobs${queryString({ status: params?.status, job_type: params?.type, page_size: 50 })}`,
+        ),
+      );
     },
     createJob(payload: { job_type: JobType; payload?: Record<string, unknown> }): Promise<Job> {
       return request<Job>("/admin/jobs", {
@@ -295,7 +466,9 @@ export const api = {
       });
     },
     async blacklist(): Promise<DomainBlacklistEntry[]> {
-      return unwrapList(await request<DomainBlacklistEntry[] | Paginated<DomainBlacklistEntry>>("/admin/blacklist"));
+      const stats = await request<Record<string, unknown>>("/admin/stats");
+      const list = (stats.blacklist ?? stats.domain_blacklist ?? []) as DomainBlacklistEntry[];
+      return Array.isArray(list) ? list : [];
     },
     addBlacklist(payload: { domain: string; reason: string }): Promise<DomainBlacklistEntry> {
       return request<DomainBlacklistEntry>("/admin/blacklist", {
@@ -305,3 +478,47 @@ export const api = {
     },
   },
 };
+
+function normalizeDashboard(raw: Record<string, unknown>): DashboardStats {
+  const pipeline = (raw.pipeline_counts ?? raw.pipeline ?? {}) as DashboardStats["pipeline_counts"];
+  return {
+    pipeline_counts: {
+      prospect: Number(pipeline.prospect ?? 0),
+      research: Number(pipeline.research ?? 0),
+      contacted: Number(pipeline.contacted ?? 0),
+      meeting_scheduled: Number(pipeline.meeting_scheduled ?? 0),
+      due_diligence: Number(pipeline.due_diligence ?? 0),
+      rejected: Number(pipeline.rejected ?? 0),
+      invested: Number(pipeline.invested ?? 0),
+    },
+    investor_type_distribution: (raw.investor_type_distribution ?? raw.investor_types ?? []) as DashboardStats["investor_type_distribution"],
+    stage_distribution: (raw.stage_distribution ?? raw.stages ?? []) as DashboardStats["stage_distribution"],
+    match_score_distribution: (raw.match_score_distribution ?? []) as DashboardStats["match_score_distribution"],
+    monthly_activity: (raw.monthly_activity ?? raw.activity_timeline ?? []) as DashboardStats["monthly_activity"],
+    recent_activity: (raw.recent_activity ?? []) as DashboardStats["recent_activity"],
+    totals: {
+      investors: Number((raw.totals as { investors?: number } | undefined)?.investors ?? raw.investors ?? 0),
+      matches: Number((raw.totals as { matches?: number } | undefined)?.matches ?? raw.matches ?? 0),
+      pipeline: Number((raw.totals as { pipeline?: number } | undefined)?.pipeline ?? raw.pipeline_total ?? 0),
+      recommendations: Number((raw.totals as { recommendations?: number } | undefined)?.recommendations ?? 0),
+    },
+  };
+}
+
+function normalizeAdminStats(raw: Record<string, unknown>): AdminStats {
+  const jobs = (raw.jobs ?? raw.job_counts ?? {}) as Record<string, number>;
+  const healthRaw = (raw.health ?? raw.database_health ?? {}) as Record<string, unknown>;
+  return {
+    investors: Number(raw.investors ?? raw.investor_count ?? 0),
+    crawled_pages: Number(raw.crawled_pages ?? (raw.crawler as { total_crawls?: number } | undefined)?.total_crawls ?? 0),
+    pending_jobs: Number(raw.pending_jobs ?? jobs.pending ?? 0),
+    failed_jobs: Number(raw.failed_jobs ?? jobs.failed ?? 0),
+    blacklisted_domains: Number(raw.blacklisted_domains ?? 0),
+    health: {
+      api: (healthRaw.api as AdminStats["health"]["api"]) ?? "ok",
+      database: (healthRaw.database as AdminStats["health"]["database"]) ?? "ok",
+      worker: (healthRaw.worker as AdminStats["health"]["worker"]) ?? "ok",
+      crawler: (healthRaw.crawler as AdminStats["health"]["crawler"]) ?? "ok",
+    },
+  };
+}

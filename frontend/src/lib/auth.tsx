@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { api, tokenStorage } from "./api";
+import { api, startupStorage, tokenStorage } from "./api";
 import type { User } from "../types";
 
 interface AuthContextValue {
@@ -22,6 +22,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     tokenStorage.clear();
+    startupStorage.clear();
     setToken(null);
     setUser(null);
   }, []);
@@ -49,6 +50,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const result = await api.auth.login(email, password);
+    if (!result.access_token) {
+      throw new Error("Login succeeded but no access token was returned");
+    }
     tokenStorage.set(result.access_token);
     setToken(result.access_token);
     if (result.user) {
@@ -60,14 +64,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = useCallback(async (payload: { email: string; password: string; full_name: string }) => {
     const result = await api.auth.register(payload);
-    if ("access_token" in result) {
-      tokenStorage.set(result.access_token);
-      setToken(result.access_token);
-      setUser(result.user ?? (await api.auth.me()));
-    } else {
-      await login(payload.email, payload.password);
+    if (!result.access_token) {
+      throw new Error("Registration succeeded but no access token was returned");
     }
-  }, [login]);
+    tokenStorage.set(result.access_token);
+    setToken(result.access_token);
+    setUser(result.user ?? (await api.auth.me()));
+  }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({

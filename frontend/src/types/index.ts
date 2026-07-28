@@ -68,6 +68,15 @@ export interface AuthTokens {
   user?: User;
 }
 
+export interface AuthResponse {
+  user: User;
+  tokens: {
+    access_token: string;
+    refresh_token: string;
+    token_type?: string;
+  };
+}
+
 export interface Startup extends Timestamped {
   owner_id?: ID;
   name: string;

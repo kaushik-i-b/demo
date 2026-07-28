@@ -7,8 +7,8 @@ import { Button, Input, Label, Spinner } from "../components/ui";
 export function LoginPage() {
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("founder@example.com");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("demo@fundraise.ai");
+  const [password, setPassword] = useState("DemoPass123!");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
