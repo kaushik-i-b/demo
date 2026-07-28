@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -17,6 +17,7 @@ from app.application.dto.startup import (
     StartupUpdate,
 )
 from app.application.services.startup_service import StartupService
+from app.core.exceptions import ValidationAppError
 from app.infrastructure.database.models import User
 from app.infrastructure.database.session import get_db
 
@@ -89,3 +90,18 @@ async def summarize_startup(
         refresh_embedding=payload.refresh_embedding,
     )
     return StartupSummaryResponse(startup_id=startup_id, summary=summary)
+
+
+@router.post("/{startup_id}/upload", response_model=StartupRead)
+async def upload_startup_document(
+    startup_id: UUID,
+    kind: str = Form(..., description="pitch_deck or one_pager"),
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    if kind not in {"pitch_deck", "one_pager"}:
+        raise ValidationAppError("kind must be pitch_deck or one_pager")
+    return await StartupService(session).upload_document(
+        user, startup_id, kind=kind, file=file
+    )

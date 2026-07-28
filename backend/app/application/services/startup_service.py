@@ -78,6 +78,32 @@ class StartupService:
         startup = await self.get_for_user(user, startup_id)
         await self.repo.delete(startup)
 
+    async def upload_document(
+        self,
+        user: User,
+        startup_id: UUID,
+        *,
+        kind: str,
+        file,
+    ) -> Startup:
+        """Attach pitch deck or one-pager upload to a startup profile."""
+        from app.infrastructure.storage import save_upload
+
+        if kind not in {"pitch_deck", "one_pager"}:
+            from app.core.exceptions import ValidationAppError
+
+            raise ValidationAppError("kind must be pitch_deck or one_pager")
+
+        startup = await self.get_for_user(user, startup_id)
+        relative = await save_upload(file, subdirectory=f"startups/{startup_id}")
+        if kind == "pitch_deck":
+            startup.pitch_deck_path = relative
+        else:
+            startup.one_pager_path = relative
+        await self.session.flush()
+        await self.session.refresh(startup)
+        return startup
+
     async def summarize(
         self,
         user: User,
@@ -104,7 +130,7 @@ class StartupService:
     async def _embed_startup(self, startup: Startup) -> list[float]:
         return await self._embed_startup_data(self.to_profile_dict(startup))
 
-    async def _embed_startup_data(self, data: dict) -> list[float]:
+    async def _embed_startup_data(self, data: dict) -> list[float] | None:
         text = " ".join(
             str(data.get(key) or "")
             for key in (
@@ -118,7 +144,7 @@ class StartupService:
                 "team",
             )
         )
-        return await self.ollama.embed(text)
+        return await self.ollama.embed_safe(text)
 
     @staticmethod
     def to_profile_dict(startup: Startup) -> dict:

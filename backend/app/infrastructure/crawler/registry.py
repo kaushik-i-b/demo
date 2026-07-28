@@ -11,6 +11,7 @@ from app.infrastructure.crawler.extractors import (
     InvestorWebsiteExtractor,
 )
 from app.infrastructure.crawler.http_crawler import HttpCrawler
+from app.infrastructure.crawler.scrapy_crawler import ScrapyCrawler
 
 
 @dataclass
@@ -22,6 +23,7 @@ class CrawlerRegistry:
 
     def register_defaults(self) -> "CrawlerRegistry":
         self.crawlers["http"] = HttpCrawler()
+        self.crawlers["scrapy"] = ScrapyCrawler()
         self.extractors["investor"] = InvestorWebsiteExtractor()
         self.normalizers["investor"] = InvestorNormalizer()
         self.validators["investor"] = InvestorValidator()

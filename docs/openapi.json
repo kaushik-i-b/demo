@@ -476,6 +476,64 @@
         }
       }
     },
+    "/api/v1/startups/{startup_id}/upload": {
+      "post": {
+        "tags": [
+          "startups"
+        ],
+        "summary": "Upload Startup Document",
+        "operationId": "upload_startup_document_api_v1_startups__startup_id__upload_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "startup_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Startup Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_startup_document_api_v1_startups__startup_id__upload_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartupRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/discovery/run": {
       "post": {
         "tags": [
@@ -2238,6 +2296,26 @@
           "tokens"
         ],
         "title": "AuthResponse"
+      },
+      "Body_upload_startup_document_api_v1_startups__startup_id__upload_post": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "pitch_deck or one_pager"
+          },
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "file"
+        ],
+        "title": "Body_upload_startup_document_api_v1_startups__startup_id__upload_post"
       },
       "CrawlEnqueueRequest": {
         "properties": {
