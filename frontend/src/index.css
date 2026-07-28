@@ -1,0 +1,129 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 82 36% 96%;
+  --foreground: 158 69% 10%;
+  --card: 48 48% 96%;
+  --card-foreground: 158 69% 10%;
+  --primary: 158 69% 14%;
+  --primary-foreground: 44 48% 92%;
+  --secondary: 98 33% 86%;
+  --secondary-foreground: 158 69% 14%;
+  --muted: 102 28% 91%;
+  --muted-foreground: 157 22% 36%;
+  --accent: 42 44% 56%;
+  --accent-foreground: 158 69% 10%;
+  --destructive: 4 70% 45%;
+  --destructive-foreground: 42 48% 96%;
+  --border: 104 24% 82%;
+  --input: 104 24% 82%;
+  --ring: 42 44% 56%;
+  --radius: 1rem;
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+
+html {
+  min-height: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(circle at top left, rgba(196, 163, 90, 0.28), transparent 34rem),
+    radial-gradient(circle at 85% 10%, rgba(126, 154, 117, 0.34), transparent 28rem),
+    linear-gradient(145deg, #f4f8ef 0%, #e5efdb 45%, #f7f2df 100%);
+  color: hsl(var(--foreground));
+  font-family: Sora, ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings:
+    "rlig" 1,
+    "calt" 1;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+::selection {
+  background: rgba(196, 163, 90, 0.45);
+}
+
+.page-shell {
+  animation: fade-up 560ms ease-out both;
+}
+
+.atmosphere {
+  position: relative;
+  overflow: hidden;
+}
+
+.atmosphere::before,
+.atmosphere::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  border-radius: 999px;
+  filter: blur(20px);
+  opacity: 0.5;
+}
+
+.atmosphere::before {
+  width: 24rem;
+  height: 24rem;
+  background: rgba(196, 163, 90, 0.28);
+  left: -8rem;
+  top: -7rem;
+  animation: soft-pulse 9s ease-in-out infinite;
+}
+
+.atmosphere::after {
+  width: 28rem;
+  height: 28rem;
+  background: rgba(11, 61, 46, 0.16);
+  right: -10rem;
+  bottom: -12rem;
+  animation: soft-pulse 11s ease-in-out infinite reverse;
+}
+
+.interactive-lift {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+.interactive-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 45px rgba(11, 61, 46, 0.14);
+}
+
+.glass-panel {
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow: 0 24px 80px rgba(11, 61, 46, 0.12);
+  backdrop-filter: blur(18px);
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, rgba(11, 61, 46, 0.08), rgba(196, 163, 90, 0.18), rgba(11, 61, 46, 0.08));
+  background-size: 200% 100%;
+  animation: shimmer 2.3s linear infinite;
+}
