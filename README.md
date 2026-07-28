@@ -52,6 +52,19 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for deep dive.
 | Auth | JWT (email/password) |
 | Deploy | Docker Compose |
 
+## Version 2 – Fundraising Copilot
+
+V2 adds an approval-gated sourcing workflow on top of V1:
+
+1. Create startup profile (no scraping)
+2. Build & save investor search profiles
+3. Preview sourcing plan
+4. **Start Sourcing** only after explicit click
+5. Live progress + progressive explainable results
+6. Outreach / Gmail drafts / smart replies — founder approves every send
+
+See [docs/V2_COPILOT.md](docs/V2_COPILOT.md).
+
 ## Quick Start (Docker)
 
 ```bash
