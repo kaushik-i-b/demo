@@ -66,6 +66,17 @@ async def gmail_status(
     return await GmailService(session).status(user)
 
 
+@router.post("/demo-connect", response_model=GmailConnectionStatus)
+async def demo_connect(
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """Connect a local demo Gmail workspace without Google OAuth."""
+    service = GmailService(session)
+    await service.connect_demo(user)
+    return await service.status(user)
+
+
 @router.delete("/disconnect", status_code=status.HTTP_204_NO_CONTENT)
 async def disconnect(
     user: User = Depends(get_current_user),

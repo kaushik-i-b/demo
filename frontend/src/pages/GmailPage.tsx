@@ -39,11 +39,30 @@ export function GmailPage() {
   }, [handledCallback, searchParams, setData, setSearchParams, toast]);
 
   async function connectGmail() {
+    if (status?.demo_mode) {
+      setConnecting(true);
+      try {
+        const nextStatus = await api.gmail.demoConnect();
+        setData(nextStatus);
+        toast({
+          variant: "success",
+          title: "Demo Gmail connected",
+          description: nextStatus.email
+            ? `Connected as ${nextStatus.email}. Drafts and sends stay local.`
+            : "Local demo Gmail workspace is ready.",
+        });
+      } catch (err) {
+        toast({ variant: "error", title: "Demo connect failed", description: err instanceof Error ? err.message : "Unable to connect demo Gmail." });
+      } finally {
+        setConnecting(false);
+      }
+      return;
+    }
     if (status && status.configured === false) {
       toast({
         variant: "info",
         title: "Gmail not configured",
-        description: "Set GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET on the API, then restart.",
+        description: "Set GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET on the API, then restart — or enable GMAIL_DEMO_MODE.",
       });
       return;
     }
@@ -85,13 +104,25 @@ export function GmailPage() {
       toast({ variant: "info", title: "Draft required", description: "Create or enter a draft id before approving send." });
       return;
     }
-    const confirmed = window.confirm("Approve and send this Gmail draft?");
+    const confirmed = window.confirm(
+      status?.demo_mode
+        ? "Approve this demo send? No real email will be delivered."
+        : "Approve and send this Gmail draft?",
+    );
     if (!confirmed) return;
     setSending(true);
     try {
       const sent = await api.gmail.approveSend(id, { subject, body, recipient_email: recipientEmail || undefined });
       setDraft(sent);
-      toast({ variant: "success", title: "Draft approved", description: sent.sent_at ? "The message was sent." : "The draft was approved for sending." });
+      toast({
+        variant: "success",
+        title: status?.demo_mode ? "Demo send recorded" : "Draft approved",
+        description: status?.demo_mode
+          ? "Marked as sent locally — no email left the workspace."
+          : sent.sent_at
+            ? "The message was sent."
+            : "The draft was approved for sending.",
+      });
     } catch (err) {
       toast({ variant: "error", title: "Send failed", description: err instanceof Error ? err.message : "Unable to approve and send draft." });
     } finally {
@@ -101,16 +132,34 @@ export function GmailPage() {
 
   const connected = (status as GmailStatus | null)?.connected;
   const configured = status?.configured !== false;
+  const demoMode = Boolean(status?.demo_mode);
 
   return (
     <div className="page-shell">
       <PageHeader
         eyebrow="Gmail"
-        title="Connect Gmail and approve investor drafts."
-        description="FundRaise AI creates drafts first. Nothing is sent until you review and approve the draft."
+        title={demoMode ? "Demo Gmail for local outreach rehearsal." : "Connect Gmail and approve investor drafts."}
+        description={
+          demoMode
+            ? "Connect a local demo inbox, create drafts, and approve sends without Google OAuth or real email delivery."
+            : "FundRaise AI creates drafts first. Nothing is sent until you review and approve the draft."
+        }
         action={
           <Button variant={connected ? "outline" : "gold"} onClick={connectGmail} disabled={connecting || !configured}>
-            {connecting ? <Spinner label="Connecting" /> : <><Mail className="h-4 w-4" /> {connected ? "Reconnect Gmail" : "Connect Gmail"}</>}
+            {connecting ? (
+              <Spinner label="Connecting" />
+            ) : (
+              <>
+                <Mail className="h-4 w-4" />
+                {demoMode
+                  ? connected
+                    ? "Reconnect demo Gmail"
+                    : "Connect Demo Gmail"
+                  : connected
+                    ? "Reconnect Gmail"
+                    : "Connect Gmail"}
+              </>
+            )}
           </Button>
         }
       />
@@ -137,7 +186,7 @@ export function GmailPage() {
                   <li><code>GMAIL_REDIRECT_URI</code> (default <code>{status?.redirect_uri || "http://127.0.0.1:8000/gmail"}</code>)</li>
                 </ul>
                 <p className="mt-3">
-                  In Google Cloud Console, create an OAuth client, enable the Gmail API, and add the redirect URI above.
+                  Or set <code>GMAIL_DEMO_MODE=true</code> for a local demo inbox without Google OAuth.
                 </p>
               </div>
             </div>
@@ -152,10 +201,15 @@ export function GmailPage() {
             <div className="mt-4 rounded-2xl bg-white/55 p-4">
               <div className="flex items-center gap-2">
                 <Badge variant={connected ? "sage" : "outline"}>{connected ? "Connected" : "Not connected"}</Badge>
+                {demoMode ? <Badge variant="outline">Demo</Badge> : null}
                 {connected ? <CheckCircle2 className="h-4 w-4 text-forest" /> : null}
               </div>
               <p className="mt-3 text-sm text-muted-foreground">
-                {connected ? `Gmail account: ${status?.email ?? "connected workspace account"}` : "Connect Gmail before creating drafts from this page."}
+                {connected
+                  ? `${demoMode ? "Demo" : "Gmail"} account: ${status?.email ?? "connected workspace account"}`
+                  : demoMode
+                    ? "Connect demo Gmail to rehearse drafts and approve sends locally."
+                    : "Connect Gmail before creating drafts from this page."}
               </p>
               {status?.message ? <p className="mt-2 text-sm text-muted-foreground">{status.message}</p> : null}
             </div>
@@ -165,7 +219,14 @@ export function GmailPage() {
             <h3 className="font-display text-2xl font-bold text-forest">Create and approve a draft</h3>
             {!connected ? (
               <div className="mt-4">
-                <EmptyState title="Gmail is not connected" description="Connect Gmail to draft investor emails and approve sends from your workspace." />
+                <EmptyState
+                  title={demoMode ? "Demo Gmail is not connected" : "Gmail is not connected"}
+                  description={
+                    demoMode
+                      ? "Connect Demo Gmail to draft investor emails and approve local sends."
+                      : "Connect Gmail to draft investor emails and approve sends from your workspace."
+                  }
+                />
               </div>
             ) : (
               <form className="mt-5 space-y-4" onSubmit={createDraft}>
@@ -197,6 +258,7 @@ export function GmailPage() {
                 {draft ? (
                   <div className="rounded-2xl bg-sage/55 p-4 text-sm text-muted-foreground">
                     Draft {draft.id} is {draft.status ?? "draft"}. {draft.sent_at ? `Sent ${draft.sent_at}.` : "Review edits above before approving send."}
+                    {demoMode && draft.status === "sent" ? " (demo — no real email delivered)" : ""}
                   </div>
                 ) : null}
               </form>

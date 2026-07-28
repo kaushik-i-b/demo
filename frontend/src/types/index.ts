@@ -529,6 +529,7 @@ export interface SourcingResult extends Timestamped {
 export interface GmailStatus {
   connected: boolean;
   configured?: boolean;
+  demo_mode?: boolean;
   email?: string | null;
   expires_at?: string | null;
   token_expiry?: string | null;

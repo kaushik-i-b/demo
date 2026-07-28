@@ -32,6 +32,7 @@ class GmailExchangeCodeRequest(BaseModel):
 class GmailConnectionStatus(BaseModel):
     connected: bool
     configured: bool = True
+    demo_mode: bool = False
     email: EmailStr | None = None
     scopes: list[str] = Field(default_factory=list)
     token_expiry: datetime | None = None

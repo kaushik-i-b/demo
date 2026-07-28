@@ -501,6 +501,7 @@ export const api = {
       return {
         connected: Boolean(raw.connected),
         configured: raw.configured !== false,
+        demo_mode: Boolean(raw.demo_mode),
         email: (raw.email as string | null) ?? null,
         expires_at: (raw.token_expiry as string | null) ?? (raw.expires_at as string | null) ?? null,
         token_expiry: (raw.token_expiry as string | null) ?? null,
@@ -520,6 +521,22 @@ export const api = {
         authorization_url: url,
         state: raw.state as string | undefined,
         scopes: Array.isArray(raw.scopes) ? (raw.scopes as string[]) : [],
+      };
+    },
+    async demoConnect(): Promise<GmailStatus> {
+      const raw = await request<Record<string, unknown>>("/gmail/demo-connect", {
+        method: "POST",
+      });
+      return {
+        connected: Boolean(raw.connected),
+        configured: raw.configured !== false,
+        demo_mode: Boolean(raw.demo_mode),
+        email: (raw.email as string | null) ?? null,
+        expires_at: (raw.token_expiry as string | null) ?? (raw.expires_at as string | null) ?? null,
+        token_expiry: (raw.token_expiry as string | null) ?? null,
+        scopes: Array.isArray(raw.scopes) ? (raw.scopes as string[]) : [],
+        message: (raw.message as string | null) ?? null,
+        redirect_uri: (raw.redirect_uri as string | null) ?? null,
       };
     },
     async callback(payload: { code?: string; state?: string; [key: string]: unknown }): Promise<GmailStatus> {
