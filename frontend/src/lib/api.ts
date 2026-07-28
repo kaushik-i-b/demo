@@ -35,6 +35,7 @@ import type {
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "/api/v1";
 const TOKEN_KEY = "fundraise_ai_access_token";
+const REFRESH_TOKEN_KEY = "fundraise_ai_refresh_token";
 const STARTUP_KEY = "fundraise_ai_startup_id";
 
 type QueryValue = string | number | boolean | null | undefined;
@@ -102,6 +103,9 @@ async function parseResponse<T>(response: Response): Promise<T> {
 
   if (!response.ok) {
     let message = response.statusText || "Request failed";
+    if (response.status === 401) {
+      message = "Session expired — please sign in again";
+    }
     if (typeof payload === "object" && payload) {
       if ("detail" in payload) {
         message = formatDetail((payload as { detail: unknown }).detail);
@@ -129,13 +133,44 @@ async function parseResponse<T>(response: Response): Promise<T> {
         message = cleaned.slice(0, 240);
       }
     }
+    if (response.status === 401 && /invalid|expired|unauthorized/i.test(message)) {
+      message = "Session expired — please sign in again";
+    }
     throw new ApiError(message, response.status, payload);
   }
 
   return payload as T;
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+let refreshInFlight: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = window.localStorage.getItem(REFRESH_TOKEN_KEY);
+  if (!refreshToken) return null;
+  try {
+    const response = await fetch(`${API_URL}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      tokens?: { access_token?: string; refresh_token?: string };
+    };
+    const access = payload.access_token ?? payload.tokens?.access_token;
+    const nextRefresh = payload.refresh_token ?? payload.tokens?.refresh_token ?? refreshToken;
+    if (!access) return null;
+    tokenStorage.set(access);
+    if (nextRefresh) window.localStorage.setItem(REFRESH_TOKEN_KEY, nextRefresh);
+    return access;
+  } catch {
+    return null;
+  }
+}
+
+async function request<T>(path: string, options: RequestInit = {}, allowRefresh = true): Promise<T> {
   const token = getToken();
   const headers = new Headers(options.headers);
   const isFormData = options.body instanceof FormData;
@@ -155,6 +190,23 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     });
   } catch {
     throw new ApiError("Network error — unable to reach the API", 0);
+  }
+
+  if (
+    response.status === 401 &&
+    allowRefresh &&
+    !path.startsWith("/auth/login") &&
+    !path.startsWith("/auth/register") &&
+    !path.startsWith("/auth/refresh")
+  ) {
+    refreshInFlight = refreshInFlight ?? refreshAccessToken().finally(() => {
+      refreshInFlight = null;
+    });
+    const nextToken = await refreshInFlight;
+    if (nextToken) {
+      return request<T>(path, options, false);
+    }
+    tokenStorage.clear();
   }
 
   return parseResponse<T>(response);
@@ -189,8 +241,15 @@ export const tokenStorage = {
   set(token: string) {
     window.localStorage.setItem(TOKEN_KEY, token);
   },
+  setRefresh(token: string) {
+    window.localStorage.setItem(REFRESH_TOKEN_KEY, token);
+  },
+  getRefresh(): string | null {
+    return window.localStorage.getItem(REFRESH_TOKEN_KEY);
+  },
   clear() {
     window.localStorage.removeItem(TOKEN_KEY);
+    window.localStorage.removeItem(REFRESH_TOKEN_KEY);
   },
 };
 

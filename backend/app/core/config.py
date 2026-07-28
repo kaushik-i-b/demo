@@ -39,8 +39,8 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
 
     jwt_algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60
-    refresh_token_expire_days: int = 7
+    access_token_expire_minutes: int = 720
+    refresh_token_expire_days: int = 14
 
     ollama_base_url: str = "http://localhost:11434"
     ollama_chat_model: str = "gemma2:2b"
