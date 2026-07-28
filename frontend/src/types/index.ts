@@ -334,3 +334,238 @@ export interface Paginated<T> {
   page?: number;
   size?: number;
 }
+
+export type WorkspaceStatusKind =
+  | "no_startup"
+  | "needs_search"
+  | "needs_plan_review"
+  | "sourcing_running"
+  | "sourcing_completed"
+  | "active";
+
+export type SearchProfileStatus = "draft" | "active" | "archived";
+export type SourcingJobStatus = "planned" | "pending" | "running" | "paused" | "completed" | "failed" | "cancelled";
+export type SourcingJobPhase =
+  | "planning"
+  | "querying"
+  | "discovering"
+  | "crawling"
+  | "extracting"
+  | "verifying"
+  | "scoring"
+  | "completed";
+export type SourcingResultStatus = "new" | "viewed" | "shortlisted" | "excluded" | "dismissed";
+export type SourcingEventType =
+  | "job_created"
+  | "job_started"
+  | "job_paused"
+  | "job_resumed"
+  | "job_cancelled"
+  | "phase_changed"
+  | "domain_started"
+  | "domain_skipped"
+  | "domain_excluded"
+  | "result_found"
+  | "job_completed"
+  | "job_failed"
+  | "log";
+export type EmailDraftStatus = "draft" | "approved" | "sent" | "failed";
+export type SmartReplyStatus = "pending" | "edited" | "approved" | "sent" | "dismissed" | "failed";
+export type SmartReplyClassification = "interested" | "not_now" | "not_fit" | "intro" | "question" | "meeting" | "other";
+
+export interface WorkspaceStatus {
+  status: WorkspaceStatusKind | (string & {});
+  startup_id?: ID | null;
+  search_profile_id?: ID | null;
+  search_profiles_count?: number;
+  active_job_id?: ID | null;
+  plan_job_id?: ID | null;
+  latest_job_id?: ID | null;
+  completed_jobs_count?: number;
+  running_jobs_count?: number;
+  investors_ready?: number;
+  replies_waiting?: number;
+  follow_ups_due?: number;
+  recent_discoveries_count?: number;
+  totals?: Partial<DashboardStats["totals"]> & {
+    sourcing_jobs?: number;
+    sourcing_results?: number;
+    investors_ready?: number;
+    replies_waiting?: number;
+    follow_ups_due?: number;
+  };
+  next_action?: string | null;
+  message?: string | null;
+  current_job?: SourcingJob | null;
+  strongest_matches?: SourcingResult[];
+  recent_discoveries?: SourcingResult[];
+  running_jobs?: SourcingJob[];
+  [key: string]: unknown;
+}
+
+export interface SearchProfile extends Timestamped {
+  startup_id?: ID | null;
+  name: string;
+  description?: string | null;
+  status?: SearchProfileStatus;
+  investor_types: InvestorType[];
+  stages: StartupStage[];
+  geographies: string[];
+  sectors: string[];
+  check_size_min?: number | null;
+  check_size_max?: number | null;
+  currency?: string | null;
+  recent_activity?: string | null;
+  accepts_cold_applications?: boolean | null;
+  lead_or_follow_on?: "lead" | "follow_on" | "both" | null;
+  thesis?: string | null;
+  keywords: string[];
+  exclude_keywords: string[];
+  exclude_domains: string[];
+  max_depth?: number | null;
+  max_domains?: number | null;
+  metadata?: Record<string, unknown>;
+}
+
+export interface SourcingPlanQuery {
+  query: string;
+  source?: string;
+  purpose?: string;
+  weight?: number;
+}
+
+export interface SourcingPlanSource {
+  name: string;
+  url?: string;
+  type?: string;
+  enabled?: boolean;
+}
+
+export interface SourcingPlanEstimate {
+  label?: string;
+  domains?: number;
+  pages?: number;
+  minutes?: number;
+  results?: number;
+  [key: string]: unknown;
+}
+
+export interface SourcingPlanRule {
+  label?: string;
+  description?: string;
+  type?: string;
+  value?: unknown;
+}
+
+export interface SourcingPlan {
+  id?: ID;
+  job_id?: ID;
+  search_profile_id?: ID;
+  search_profile?: SearchProfile;
+  queries: Array<string | SourcingPlanQuery>;
+  estimates?: SourcingPlanEstimate[] | Record<string, unknown>;
+  sources: Array<string | SourcingPlanSource>;
+  excludes: string[];
+  rules: Array<string | SourcingPlanRule>;
+  summary?: string | null;
+  created_at?: string;
+  [key: string]: unknown;
+}
+
+export interface SourcingJob extends Timestamped {
+  search_profile_id?: ID | null;
+  search_profile?: SearchProfile | null;
+  status: SourcingJobStatus;
+  phase?: SourcingJobPhase | string | null;
+  plan?: SourcingPlan | null;
+  progress?: number | null;
+  current_domain?: string | null;
+  current_url?: string | null;
+  counters?: {
+    domains_total?: number;
+    domains_processed?: number;
+    pages_crawled?: number;
+    results_found?: number;
+    results_verified?: number;
+    excluded_domains?: number;
+    skipped_domains?: number;
+    errors?: number;
+    [key: string]: number | undefined;
+  };
+  started_at?: string | null;
+  completed_at?: string | null;
+  error_message?: string | null;
+}
+
+export interface SourcingEvent extends Timestamped {
+  job_id: ID;
+  event_type: SourcingEventType | (string & {});
+  phase?: SourcingJobPhase | string | null;
+  domain?: string | null;
+  url?: string | null;
+  title?: string | null;
+  message?: string | null;
+  data?: Record<string, unknown>;
+}
+
+export interface SourcingResult extends Timestamped {
+  job_id?: ID | null;
+  investor_id?: ID | null;
+  investor?: Investor | null;
+  name: string;
+  domain?: string | null;
+  website?: string | null;
+  score?: number | null;
+  confidence?: number | null;
+  verification?: string | null;
+  reason?: string | null;
+  evidence: string[];
+  sources: string[];
+  status?: SourcingResultStatus;
+  notes?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+export interface GmailStatus {
+  connected: boolean;
+  email?: string | null;
+  expires_at?: string | null;
+  scopes?: string[];
+  message?: string | null;
+}
+
+export interface GmailAuthorizeUrl {
+  authorize_url: string;
+  state?: string;
+}
+
+export interface EmailDraft extends Timestamped {
+  pipeline_entry_id?: ID | null;
+  investor_id?: ID | null;
+  recipient_email?: string | null;
+  recipient_name?: string | null;
+  subject: string;
+  body: string;
+  status?: EmailDraftStatus;
+  citations?: string[];
+  gmail_draft_id?: string | null;
+  sent_at?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+export interface SmartReply extends Timestamped {
+  thread_id?: string | null;
+  message_id?: string | null;
+  from_email?: string | null;
+  from_name?: string | null;
+  subject?: string | null;
+  inbound_body?: string | null;
+  classification: SmartReplyClassification | (string & {});
+  suggested_subject?: string | null;
+  suggested_body: string;
+  edited_body?: string | null;
+  status?: SmartReplyStatus;
+  confidence?: number | null;
+  sent_at?: string | null;
+  metadata?: Record<string, unknown>;
+}

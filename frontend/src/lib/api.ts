@@ -7,6 +7,9 @@ import type {
   DiscoveryRun,
   DomainBlacklistEntry,
   ID,
+  EmailDraft,
+  GmailAuthorizeUrl,
+  GmailStatus,
   Investor,
   InvestorMatch,
   Job,
@@ -18,12 +21,19 @@ import type {
   PipelineEntry,
   PipelineStatus,
   Recommendation,
+  SearchProfile,
   SearchResult,
+  SmartReply,
+  SourcingEvent,
+  SourcingJob,
+  SourcingPlan,
+  SourcingResult,
   Startup,
   User,
+  WorkspaceStatus,
 } from "../types";
 
-const API_URL = import.meta.env.VITE_API_URL ?? "/api/v1";
+export const API_URL = import.meta.env.VITE_API_URL ?? "/api/v1";
 const TOKEN_KEY = "fundraise_ai_access_token";
 const STARTUP_KEY = "fundraise_ai_startup_id";
 
@@ -228,6 +238,142 @@ export const api = {
         `/dashboard/overview${queryString({ startup_id: startupId })}`,
       );
       return normalizeDashboard(raw);
+    },
+  },
+
+  workspace: {
+    status(): Promise<WorkspaceStatus> {
+      return request<WorkspaceStatus>("/workspace/status");
+    },
+  },
+
+  searchProfiles: {
+    async list(): Promise<SearchProfile[]> {
+      return unwrapList(await request<SearchProfile[] | Paginated<SearchProfile>>("/search-profiles"));
+    },
+    get(id: ID): Promise<SearchProfile> {
+      return request<SearchProfile>(`/search-profiles/${id}`);
+    },
+    create(payload: Partial<SearchProfile>): Promise<SearchProfile> {
+      return request<SearchProfile>("/search-profiles", {
+        method: "POST",
+        body: JSON.stringify(cleanSearchProfile(payload)),
+      });
+    },
+    update(id: ID, payload: Partial<SearchProfile>): Promise<SearchProfile> {
+      return request<SearchProfile>(`/search-profiles/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(cleanSearchProfile(payload)),
+      });
+    },
+    async remove(id: ID): Promise<void> {
+      await request(`/search-profiles/${id}`, { method: "DELETE" });
+    },
+  },
+
+  sourcing: {
+    plan(payload: { search_profile_id?: ID; search_profile?: Partial<SearchProfile> } | Partial<SearchProfile>): Promise<SourcingPlan> {
+      return request<SourcingPlan>("/sourcing/plan", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+    createJob(payload: { search_profile_id?: ID; plan?: SourcingPlan } | Partial<SourcingJob>): Promise<SourcingJob> {
+      return request<SourcingJob>("/sourcing/jobs", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+    async listJobs(params?: { status?: string; search_profile_id?: ID }): Promise<SourcingJob[]> {
+      return unwrapList(
+        await request<SourcingJob[] | Paginated<SourcingJob>>(
+          `/sourcing/jobs${queryString({ status: params?.status, search_profile_id: params?.search_profile_id })}`,
+        ),
+      );
+    },
+    getJob(id: ID): Promise<SourcingJob> {
+      return request<SourcingJob>(`/sourcing/jobs/${id}`);
+    },
+    start(id: ID): Promise<SourcingJob> {
+      return request<SourcingJob>(`/sourcing/jobs/${id}/start`, { method: "POST" });
+    },
+    pause(id: ID): Promise<SourcingJob> {
+      return request<SourcingJob>(`/sourcing/jobs/${id}/pause`, { method: "POST" });
+    },
+    resume(id: ID): Promise<SourcingJob> {
+      return request<SourcingJob>(`/sourcing/jobs/${id}/resume`, { method: "POST" });
+    },
+    cancel(id: ID): Promise<SourcingJob> {
+      return request<SourcingJob>(`/sourcing/jobs/${id}/cancel`, { method: "POST" });
+    },
+    excludeDomain(id: ID, payload: { domain: string; reason?: string }): Promise<SourcingJob> {
+      return request<SourcingJob>(`/sourcing/jobs/${id}/exclude-domain`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+    skipDomain(id: ID, payload: { domain: string; reason?: string }): Promise<SourcingJob> {
+      return request<SourcingJob>(`/sourcing/jobs/${id}/skip-domain`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+    async events(id: ID): Promise<SourcingEvent[]> {
+      return unwrapList(await request<SourcingEvent[] | Paginated<SourcingEvent>>(`/sourcing/jobs/${id}/events`));
+    },
+    async results(id: ID): Promise<SourcingResult[]> {
+      return unwrapList(await request<SourcingResult[] | Paginated<SourcingResult>>(`/sourcing/jobs/${id}/results`));
+    },
+    updateResult(id: ID, payload: Partial<SourcingResult>): Promise<SourcingResult> {
+      return request<SourcingResult>(`/sourcing/results/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+    },
+  },
+
+  gmail: {
+    status(): Promise<GmailStatus> {
+      return request<GmailStatus>("/gmail/status");
+    },
+    authorizeUrl(): Promise<GmailAuthorizeUrl> {
+      return request<GmailAuthorizeUrl>("/gmail/authorize-url");
+    },
+    callback(payload: { code?: string; state?: string; [key: string]: unknown }): Promise<GmailStatus> {
+      return request<GmailStatus>("/gmail/callback", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+    createDraft(payload: Partial<EmailDraft>): Promise<EmailDraft> {
+      return request<EmailDraft>("/gmail/drafts", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+    approveSend(id: ID, payload?: Partial<EmailDraft>): Promise<EmailDraft> {
+      return request<EmailDraft>(`/gmail/drafts/${id}/approve-send`, {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+    },
+  },
+
+  smartReplies: {
+    async list(): Promise<SmartReply[]> {
+      return unwrapList(await request<SmartReply[] | Paginated<SmartReply>>("/smart-replies"));
+    },
+    create(payload: Partial<SmartReply>): Promise<SmartReply> {
+      return request<SmartReply>("/smart-replies", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+    approveSend(id: ID, payload?: Partial<SmartReply>): Promise<SmartReply> {
+      return request<SmartReply>(`/smart-replies/${id}/approve-send`, {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
     },
   },
 
@@ -478,6 +624,14 @@ export const api = {
     },
   },
 };
+
+function cleanSearchProfile(payload: Partial<SearchProfile>): Partial<SearchProfile> {
+  const clean = { ...payload };
+  delete clean.id;
+  delete clean.created_at;
+  delete clean.updated_at;
+  return clean;
+}
 
 function normalizeDashboard(raw: Record<string, unknown>): DashboardStats {
   const pipeline = (raw.pipeline_counts ?? raw.pipeline ?? {}) as DashboardStats["pipeline_counts"];

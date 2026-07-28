@@ -593,3 +593,252 @@ class Job(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     created_by: Mapped[Optional[UUID]] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("users.id"), nullable=True
     )
+
+
+# ---------------------------------------------------------------------------
+# Version 2 – Fundraising Copilot (search profiles, sourcing jobs, Gmail)
+# ---------------------------------------------------------------------------
+
+
+class SourcingJobStatus(str, enum.Enum):
+    DRAFT = "draft"
+    WAITING_APPROVAL = "waiting_approval"
+    QUEUED = "queued"
+    DISCOVERING = "discovering"
+    CRAWLING = "crawling"
+    EXTRACTING = "extracting"
+    VERIFYING = "verifying"
+    MATCHING = "matching"
+    PAUSED = "paused"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class SourcingResultAction(str, enum.Enum):
+    NONE = "none"
+    SHORTLISTED = "shortlisted"
+    EXCLUDED = "excluded"
+
+
+class ReplyClassification(str, enum.Enum):
+    INTERESTED = "interested"
+    MEETING = "meeting"
+    NEED_MORE_INFO = "need_more_info"
+    REJECTED = "rejected"
+    REFERRAL = "referral"
+    FOLLOW_LATER = "follow_later"
+    UNKNOWN = "unknown"
+
+
+class InvestorSearchProfile(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Saved ideal-investor search criteria. Does not trigger crawling."""
+
+    __tablename__ = "investor_search_profiles"
+
+    startup_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("startups.id"), index=True
+    )
+    owner_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(255))
+    investor_types: Mapped[list] = mapped_column(ARRAY(String), default=list)
+    funding_stages: Mapped[list] = mapped_column(ARRAY(String), default=list)
+    geographies: Mapped[list] = mapped_column(ARRAY(String), default=list)
+    sectors: Mapped[list] = mapped_column(ARRAY(String), default=list)
+    cheque_size_min: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    cheque_size_max: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    recent_activity_days: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    accept_cold_applications: Mapped[Optional[bool]] = mapped_column(
+        Boolean, nullable=True
+    )
+    lead_investor: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    follow_on_investor: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    portfolio_similarity: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    preferred_thesis: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    keywords: Mapped[list] = mapped_column(ARRAY(String), default=list)
+    exclude_keywords: Mapped[list] = mapped_column(ARRAY(String), default=list)
+    exclude_domains: Mapped[list] = mapped_column(ARRAY(String), default=list)
+    max_crawl_depth: Mapped[int] = mapped_column(Integer, default=2)
+    max_domains: Mapped[int] = mapped_column(Integer, default=50)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    startup: Mapped["Startup"] = relationship()
+    sourcing_jobs: Mapped[list["SourcingJob"]] = relationship(
+        back_populates="search_profile"
+    )
+
+
+class SourcingJob(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Approval-gated sourcing run. Never starts until founder clicks Start."""
+
+    __tablename__ = "sourcing_jobs"
+
+    startup_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("startups.id"), index=True
+    )
+    search_profile_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("investor_search_profiles.id"), index=True
+    )
+    created_by: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id"), index=True
+    )
+    status: Mapped[SourcingJobStatus] = mapped_column(
+        Enum(SourcingJobStatus, name="sourcing_job_status"),
+        default=SourcingJobStatus.DRAFT,
+        index=True,
+    )
+    plan: Mapped[dict] = mapped_column(JSONB, default=dict)
+    progress: Mapped[dict] = mapped_column(JSONB, default=dict)
+    current_phase: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    current_website: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    current_task: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    domains_found: Mapped[int] = mapped_column(Integer, default=0)
+    domains_crawled: Mapped[int] = mapped_column(Integer, default=0)
+    profiles_created: Mapped[int] = mapped_column(Integer, default=0)
+    profiles_verified: Mapped[int] = mapped_column(Integer, default=0)
+    matches_created: Mapped[int] = mapped_column(Integer, default=0)
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    approved_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    started_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    completed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    paused_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    search_profile: Mapped[InvestorSearchProfile] = relationship(
+        back_populates="sourcing_jobs"
+    )
+    events: Mapped[list["SourcingJobEvent"]] = relationship(
+        back_populates="job",
+        cascade="all, delete-orphan",
+        order_by="SourcingJobEvent.created_at",
+    )
+    results: Mapped[list["SourcingResult"]] = relationship(
+        back_populates="job", cascade="all, delete-orphan"
+    )
+
+
+class SourcingJobEvent(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = "sourcing_job_events"
+
+    job_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("sourcing_jobs.id"), index=True
+    )
+    phase: Mapped[str] = mapped_column(String(50))
+    message: Mapped[str] = mapped_column(Text)
+    details: Mapped[dict] = mapped_column(JSONB, default=dict)
+
+    job: Mapped[SourcingJob] = relationship(back_populates="events")
+
+
+class SourcingResult(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Progressive result card published as soon as an investor is verified."""
+
+    __tablename__ = "sourcing_results"
+    __table_args__ = (
+        UniqueConstraint("job_id", "investor_id", name="uq_sourcing_result_job_investor"),
+    )
+
+    job_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("sourcing_jobs.id"), index=True
+    )
+    investor_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("investors.id"), index=True
+    )
+    match_id: Mapped[Optional[UUID]] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("investor_matches.id"), nullable=True
+    )
+    match_score: Mapped[float] = mapped_column(Float, default=0.0)
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    verification_status: Mapped[str] = mapped_column(String(50), default="verified")
+    reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    evidence: Mapped[dict] = mapped_column(JSONB, default=dict)
+    source_urls: Mapped[list] = mapped_column(ARRAY(String), default=list)
+    strengths: Mapped[list] = mapped_column(ARRAY(String), default=list)
+    weaknesses: Mapped[list] = mapped_column(ARRAY(String), default=list)
+    missing_information: Mapped[list] = mapped_column(ARRAY(String), default=list)
+    action: Mapped[SourcingResultAction] = mapped_column(
+        Enum(SourcingResultAction, name="sourcing_result_action"),
+        default=SourcingResultAction.NONE,
+    )
+
+    job: Mapped[SourcingJob] = relationship(back_populates="results")
+    investor: Mapped[Investor] = relationship()
+
+
+class GmailConnection(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = "gmail_connections"
+    __table_args__ = (UniqueConstraint("user_id", name="uq_gmail_connection_user"),)
+
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id"), index=True
+    )
+    email: Mapped[str] = mapped_column(String(255))
+    access_token_encrypted: Mapped[str] = mapped_column(Text)
+    refresh_token_encrypted: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    token_expiry: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    scopes: Mapped[list] = mapped_column(ARRAY(String), default=list)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class EmailDraft(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Gmail draft created only after founder approval of content."""
+
+    __tablename__ = "email_drafts"
+
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id"), index=True
+    )
+    pipeline_entry_id: Mapped[Optional[UUID]] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("pipeline_entries.id"), nullable=True
+    )
+    outreach_message_id: Mapped[Optional[UUID]] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("outreach_messages.id"), nullable=True
+    )
+    to_email: Mapped[str] = mapped_column(String(255))
+    subject: Mapped[str] = mapped_column(String(512))
+    body: Mapped[str] = mapped_column(Text)
+    gmail_draft_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    gmail_message_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    status: Mapped[str] = mapped_column(String(50), default="draft")
+    sent_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class SmartReply(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = "smart_replies"
+
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id"), index=True
+    )
+    pipeline_entry_id: Mapped[Optional[UUID]] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("pipeline_entries.id"), nullable=True
+    )
+    inbound_message_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    inbound_snippet: Mapped[str] = mapped_column(Text)
+    classification: Mapped[ReplyClassification] = mapped_column(
+        Enum(ReplyClassification, name="reply_classification"),
+        default=ReplyClassification.UNKNOWN,
+    )
+    suggested_reply: Mapped[str] = mapped_column(Text)
+    edited_reply: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    suggested_attachments: Mapped[list] = mapped_column(ARRAY(String), default=list)
+    suggested_pipeline_status: Mapped[Optional[str]] = mapped_column(
+        String(50), nullable=True
+    )
+    evidence: Mapped[dict] = mapped_column(JSONB, default=dict)
+    status: Mapped[str] = mapped_column(String(50), default="pending")
+    sent_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

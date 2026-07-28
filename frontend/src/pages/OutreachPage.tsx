@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Copy, MailPlus, Save, WandSparkles } from "lucide-react";
 import { api } from "../lib/api";
 import { titleize } from "../lib/utils";
@@ -22,10 +23,13 @@ export function OutreachPage() {
   const [tab, setTab] = useState("compose");
   const loadPipeline = useCallback(() => api.pipeline.list(), []);
   const { data: pipeline, loading, error, refresh } = useResource(loadPipeline);
+  const loadCompletedSourcing = useCallback(() => api.sourcing.listJobs({ status: "completed" }), []);
+  const { data: completedSourcingJobs, loading: sourcingLoading } = useResource(loadCompletedSourcing);
   const loadMessages = useCallback(() => api.outreach.list({ pipeline_entry_id: selectedPipelineId || undefined }), [selectedPipelineId]);
   const { data: messages, refresh: refreshMessages } = useResource(loadMessages);
   const entries = pipeline ?? [];
   const existing = useMemo(() => messages ?? [], [messages]);
+  const hasCompletedSourcing = (completedSourcingJobs ?? []).some((job) => job.status === "completed");
 
   async function generate(event: FormEvent) {
     event.preventDefault();
@@ -87,13 +91,28 @@ export function OutreachPage() {
         description="Draft cold emails, warm intros, LinkedIn notes, follow-ups, and thank-you messages from investor and startup context."
       />
 
-      {loading ? <LoadingState label="Loading pipeline relationships" /> : null}
+      {loading || sourcingLoading ? <LoadingState label="Loading pipeline relationships" /> : null}
       {error ? <ErrorState message={error} onRetry={refresh} /> : null}
-      {!loading && !error && !entries.length ? (
-        <EmptyState title="No pipeline entries" description="Add a matched investor to your pipeline before generating personalized outreach." />
+      {!loading && !sourcingLoading && !error && !hasCompletedSourcing && !entries.length ? (
+        <EmptyState
+          title="Outreach unlocks after sourcing completes"
+          description="Run and complete a sourcing job to discover real investors before drafting outreach. No mock investor pipeline is shown here."
+          action={<Link to="/searches"><Button>Create or review a search</Button></Link>}
+        />
+      ) : null}
+      {!loading && !sourcingLoading && !error && !hasCompletedSourcing && entries.length ? (
+        <Panel className="mb-6 border-gold/30 bg-gold/12">
+          <p className="font-semibold text-forest">Sourcing has not completed yet.</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            You can continue using existing pipeline outreach, and newly sourced outreach will unlock after a completed sourcing job.
+          </p>
+        </Panel>
+      ) : null}
+      {!loading && !sourcingLoading && !error && hasCompletedSourcing && !entries.length ? (
+        <EmptyState title="No pipeline entries" description="Add a sourced or matched investor to your pipeline before generating personalized outreach." />
       ) : null}
 
-      {!loading && !error && entries.length ? (
+      {!loading && !sourcingLoading && !error && entries.length ? (
         <div className="grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
           <Panel>
             <h3 className="font-display text-2xl font-bold text-forest">Generation brief</h3>

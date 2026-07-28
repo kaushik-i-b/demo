@@ -32,6 +32,11 @@ OPENAPI_TAGS = [
     {"name": "search", "description": "Keyword and semantic search"},
     {"name": "admin", "description": "Administrative platform operations"},
     {"name": "crawler", "description": "Investor website crawling and extraction"},
+    {"name": "workspace", "description": "V2 guided fundraising workspace state"},
+    {"name": "search-profiles", "description": "V2 investor search profile criteria"},
+    {"name": "sourcing", "description": "V2 approval-gated investor sourcing jobs"},
+    {"name": "gmail", "description": "V2 Gmail OAuth, drafts, and explicit sends"},
+    {"name": "smart-replies", "description": "V2 inbound reply classification"},
 ]
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"

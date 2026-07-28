@@ -1,5 +1,6 @@
 import { useCallback } from "react";
-import { Activity, ArrowUpRight, Sparkles, Target, UsersRound, Workflow } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Activity, ArrowUpRight, CheckCircle2, Clock, Mail, Play, Search, Sparkles, Target, UsersRound, Workflow } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -16,8 +17,8 @@ import {
 } from "recharts";
 import { api } from "../lib/api";
 import { compactNumber, titleize } from "../lib/utils";
-import type { DashboardStats, PipelineStatus } from "../types";
-import { Badge, Progress } from "../components/ui";
+import type { DashboardStats, PipelineStatus, SourcingJob, SourcingResult, WorkspaceStatus } from "../types";
+import { Badge, Button, Progress } from "../components/ui";
 import { EmptyState, ErrorState, LoadingState, PageHeader, Panel, useResource } from "./pageUtils";
 
 const pipelineOrder: PipelineStatus[] = [
@@ -66,12 +67,229 @@ function StatCard({ label, value, icon: Icon }: { label: string; value: number; 
   );
 }
 
+interface DashboardData {
+  workspace: WorkspaceStatus;
+  stats: DashboardStats;
+  runningJobs: SourcingJob[];
+  strongestMatches: SourcingResult[];
+  recentDiscoveries: SourcingResult[];
+}
+
+function hasActivity(stats: DashboardStats): boolean {
+  return Object.values(stats.totals).some((value) => value > 0);
+}
+
+function statusJobId(status: WorkspaceStatus): string | null {
+  return String(status.active_job_id ?? status.plan_job_id ?? status.latest_job_id ?? status.current_job?.id ?? "") || null;
+}
+
+function GuidedCard({
+  eyebrow,
+  title,
+  description,
+  action,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  action: React.ReactNode;
+}) {
+  return (
+    <Panel className="atmosphere overflow-hidden p-8">
+      <div className="relative z-10 max-w-3xl">
+        <Badge variant="gold">{eyebrow}</Badge>
+        <h3 className="mt-4 font-display text-4xl font-bold text-forest">{title}</h3>
+        <p className="mt-3 text-base leading-7 text-muted-foreground">{description}</p>
+        <div className="mt-6">{action}</div>
+      </div>
+    </Panel>
+  );
+}
+
+function GuidedNextAction({ workspace }: { workspace: WorkspaceStatus }) {
+  const jobId = statusJobId(workspace);
+  if (workspace.status === "no_startup") {
+    return (
+      <GuidedCard
+        eyebrow="Step 1"
+        title="Let's prepare your fundraising workspace"
+        description="Create your startup profile so FundRaise AI can understand your stage, sector, geography, raise amount, traction, and positioning."
+        action={<Link to="/startup"><Button variant="gold">Start</Button></Link>}
+      />
+    );
+  }
+  if (workspace.status === "needs_search") {
+    return (
+      <GuidedCard
+        eyebrow="Step 2"
+        title="Let's define your ideal investors"
+        description="Build a saved search profile before any sourcing begins. You can review the plan before the first crawl starts."
+        action={<Link to="/searches/new"><Button variant="gold"><Search className="h-4 w-4" /> Create Search</Button></Link>}
+      />
+    );
+  }
+  if (workspace.status === "needs_plan_review" && jobId) {
+    return (
+      <GuidedCard
+        eyebrow="Step 3"
+        title="Review your sourcing plan. Nothing has been crawled yet."
+        description="Check the queries, sources, estimates, exclusions, and crawl rules before choosing Start Sourcing."
+        action={<Link to={`/sourcing/${jobId}`}><Button variant="gold">Review</Button></Link>}
+      />
+    );
+  }
+  return (
+    <GuidedCard
+      eyebrow="Next action"
+      title="Start with a saved investor search"
+      description={workspace.message || workspace.next_action || "Create or preview a search profile to begin guided sourcing without showing empty analytics."}
+      action={<Link to="/searches"><Button variant="gold">Open Searches</Button></Link>}
+    />
+  );
+}
+
+function SourcingRunningCard({ workspace }: { workspace: WorkspaceStatus }) {
+  const job = workspace.current_job;
+  const jobId = statusJobId(workspace);
+  const progress = typeof job?.progress === "number" ? (job.progress <= 1 ? job.progress * 100 : job.progress) : 0;
+  return (
+    <Panel className="mb-6">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="gold">Sourcing running</Badge>
+            {job?.phase ? <Badge variant="sage">{titleize(String(job.phase))}</Badge> : null}
+          </div>
+          <h3 className="mt-3 font-display text-3xl font-bold text-forest">Live investor sourcing is in progress.</h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {job?.current_url ?? job?.current_domain ?? "The sourcing worker is preparing the next website."}
+          </p>
+          <div className="mt-4 max-w-2xl">
+            <Progress value={progress} className="h-3" />
+          </div>
+        </div>
+        {jobId ? <Link to={`/sourcing/${jobId}`}><Button variant="gold">Open live job</Button></Link> : null}
+      </div>
+    </Panel>
+  );
+}
+
+function V2ProgressSection({ data }: { data: DashboardData }) {
+  const { workspace, runningJobs, strongestMatches, recentDiscoveries } = data;
+  const investorsReady = Number(workspace.investors_ready ?? workspace.totals?.investors_ready ?? 0);
+  const repliesWaiting = Number(workspace.replies_waiting ?? workspace.totals?.replies_waiting ?? 0);
+  const followUpsDue = Number(workspace.follow_ups_due ?? workspace.totals?.follow_ups_due ?? 0);
+  const discoveryCount = Number(workspace.recent_discoveries_count ?? recentDiscoveries.length);
+  const todayProgress = investorsReady + repliesWaiting + followUpsDue + discoveryCount;
+  const cards: React.ReactNode[] = [];
+
+  if (todayProgress > 0) {
+    cards.push(<StatCard key="today" label="Today's Progress" value={todayProgress} icon={CheckCircle2} />);
+  }
+  if (runningJobs.length > 0) {
+    cards.push(<StatCard key="running" label="Running Jobs" value={runningJobs.length} icon={Play} />);
+  }
+  if (strongestMatches.length > 0) {
+    cards.push(<StatCard key="strongest" label="Strongest Matches" value={strongestMatches.length} icon={Target} />);
+  }
+  if (investorsReady > 0) {
+    cards.push(<StatCard key="ready" label="Investors Ready" value={investorsReady} icon={UsersRound} />);
+  }
+  if (repliesWaiting > 0) {
+    cards.push(<StatCard key="replies" label="Replies Waiting" value={repliesWaiting} icon={Mail} />);
+  }
+  if (followUpsDue > 0) {
+    cards.push(<StatCard key="followups" label="Follow Ups Due" value={followUpsDue} icon={Clock} />);
+  }
+  if (discoveryCount > 0) {
+    cards.push(<StatCard key="discoveries" label="Recent Discoveries" value={discoveryCount} icon={Sparkles} />);
+  }
+
+  if (!cards.length) {
+    return <GuidedNextAction workspace={workspace} />;
+  }
+
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{cards}</div>
+      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        {runningJobs.length ? (
+          <Panel>
+            <h3 className="font-display text-2xl font-bold text-forest">Running Jobs</h3>
+            <div className="mt-4 space-y-3">
+              {runningJobs.map((job) => (
+                <Link key={job.id} to={`/sourcing/${job.id}`} className="block rounded-2xl bg-white/55 p-4 transition hover:bg-white">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="gold">{titleize(job.status)}</Badge>
+                    {job.phase ? <Badge variant="sage">{titleize(String(job.phase))}</Badge> : null}
+                  </div>
+                  <p className="mt-2 font-semibold text-forest">{job.search_profile?.name ?? job.current_domain ?? `Job ${job.id}`}</p>
+                  <Progress value={typeof job.progress === "number" ? (job.progress <= 1 ? job.progress * 100 : job.progress) : 0} className="mt-3" />
+                </Link>
+              ))}
+            </div>
+          </Panel>
+        ) : null}
+
+        {strongestMatches.length ? (
+          <Panel>
+            <h3 className="font-display text-2xl font-bold text-forest">Strongest Matches</h3>
+            <div className="mt-4 space-y-3">
+              {strongestMatches.slice(0, 4).map((result) => (
+                <div key={result.id} className="rounded-2xl bg-white/55 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-semibold text-forest">{result.name}</p>
+                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{result.reason}</p>
+                    </div>
+                    <Badge variant="gold">{Math.round(result.score ?? 0)}%</Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        ) : null}
+
+        {recentDiscoveries.length ? (
+          <Panel className="xl:col-span-2">
+            <h3 className="font-display text-2xl font-bold text-forest">Recent Discoveries</h3>
+            <div className="mt-4 grid gap-3 lg:grid-cols-2">
+              {recentDiscoveries.slice(0, 6).map((result) => (
+                <div key={result.id} className="rounded-2xl bg-white/55 p-4">
+                  <p className="font-semibold text-forest">{result.name}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{result.domain ?? result.website ?? "No domain returned"}</p>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
 export function DashboardPage() {
-  const load = useCallback(() => api.dashboard.get(), []);
+  const load = useCallback(async (): Promise<DashboardData> => {
+    const workspace = await api.workspace.status();
+    const stats = await api.dashboard.get().catch(() => emptyStats);
+    const runningJobsFromStatus = Array.isArray(workspace.running_jobs) ? workspace.running_jobs : [];
+    const runningJobs = runningJobsFromStatus.length
+      ? runningJobsFromStatus
+      : await api.sourcing.listJobs({ status: "running" }).catch(() => []);
+    const jobId = statusJobId(workspace);
+    const jobResults = jobId ? await api.sourcing.results(jobId).catch(() => []) : [];
+    const strongestMatches = (workspace.strongest_matches?.length ? workspace.strongest_matches : jobResults)
+      .filter((result) => result.status !== "excluded")
+      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+      .slice(0, 5);
+    const recentDiscoveries = workspace.recent_discoveries?.length ? workspace.recent_discoveries : jobResults.slice(0, 6);
+    return { workspace, stats, runningJobs, strongestMatches, recentDiscoveries };
+  }, []);
   const { data, loading, error, refresh } = useResource(load);
-  const stats = data ?? emptyStats;
+  const stats = data?.stats ?? emptyStats;
   const pipelineTotal = pipelineOrder.reduce((sum, status) => sum + (stats.pipeline_counts[status] ?? 0), 0);
   const pipelineRows = pipelineOrder.map((status) => ({ status, count: stats.pipeline_counts[status] ?? 0 }));
+  const realActivity = hasActivity(stats);
 
   if (loading) return <LoadingState label="Loading dashboard intelligence" />;
   if (error) return <ErrorState message={error} onRetry={refresh} />;
@@ -84,12 +302,18 @@ export function DashboardPage() {
         description="Track investor coverage, match quality, relationship activity, and recommendations from one operating view."
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Investors mapped" value={stats.totals.investors} icon={UsersRound} />
-        <StatCard label="Scored matches" value={stats.totals.matches} icon={Target} />
-        <StatCard label="Pipeline entries" value={stats.totals.pipeline} icon={Workflow} />
-        <StatCard label="Recommendations" value={stats.totals.recommendations} icon={Sparkles} />
-      </div>
+      {data?.workspace.status === "sourcing_running" ? <SourcingRunningCard workspace={data.workspace} /> : null}
+
+      {data ? <V2ProgressSection data={data} /> : null}
+
+      {realActivity ? (
+        <>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard label="Investors mapped" value={stats.totals.investors} icon={UsersRound} />
+            <StatCard label="Scored matches" value={stats.totals.matches} icon={Target} />
+            <StatCard label="Pipeline entries" value={stats.totals.pipeline} icon={Workflow} />
+            <StatCard label="Recommendations" value={stats.totals.recommendations} icon={Sparkles} />
+          </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.35fr_0.9fr]">
         <Panel>
@@ -206,6 +430,8 @@ export function DashboardPage() {
           <EmptyState title="No activity recorded" description="Notes, meetings, outreach, and system jobs will form a chronological fundraising trail here." />
         )}
       </Panel>
+        </>
+      ) : null}
     </div>
   );
 }

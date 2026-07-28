@@ -14,7 +14,13 @@ import { PipelineDetailPage } from "./pages/PipelineDetailPage";
 import { PipelinePage } from "./pages/PipelinePage";
 import { RecommendationsPage } from "./pages/RecommendationsPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { GmailPage } from "./pages/GmailPage";
 import { SearchPage } from "./pages/SearchPage";
+import { SearchBuilderPage } from "./pages/SearchBuilderPage";
+import { SearchProfilesPage } from "./pages/SearchProfilesPage";
+import { SmartRepliesPage } from "./pages/SmartRepliesPage";
+import { SourcingPlanPage } from "./pages/SourcingPlanPage";
+import { SourcingProgressPage } from "./pages/SourcingProgressPage";
 import { StartupProfilePage } from "./pages/StartupProfilePage";
 
 function ProtectedRoute() {
@@ -67,6 +73,14 @@ export default function App() {
           <Route path="/outreach" element={<OutreachPage />} />
           <Route path="/recommendations" element={<RecommendationsPage />} />
           <Route path="/search" element={<SearchPage />} />
+          <Route path="/searches" element={<SearchProfilesPage />} />
+          <Route path="/searches/new" element={<SearchBuilderPage />} />
+          <Route path="/searches/:id" element={<SearchBuilderPage />} />
+          <Route path="/sourcing" element={<Navigate to="/searches" replace />} />
+          <Route path="/sourcing/:jobId" element={<SourcingProgressPage />} />
+          <Route path="/sourcing/:jobId/plan" element={<SourcingPlanPage />} />
+          <Route path="/gmail" element={<GmailPage />} />
+          <Route path="/smart-replies" element={<SmartRepliesPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

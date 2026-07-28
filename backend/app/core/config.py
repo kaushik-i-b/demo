@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     ollama_timeout: int = 120
     embedding_dimensions: int = 768
 
+    gmail_client_id: str | None = None
+    gmail_client_secret: str | None = None
+    gmail_redirect_uri: str | None = None
+
     upload_dir: str = "./uploads"
     max_upload_size_mb: int = 25
     allowed_upload_extensions: str = ".pdf,.ppt,.pptx,.doc,.docx,.png,.jpg,.jpeg"
