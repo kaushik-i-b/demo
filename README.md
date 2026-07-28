@@ -1,46 +1,179 @@
-# Getting Started with Create React App
+# FundRaise AI
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+**AI-powered investor discovery platform for founders.**  
+Discover relevant investors from public sources, score fit with explainable rules, generate grounded outreach, and manage your fundraising pipeline — fully self-hosted, no paid APIs.
 
-## Available Scripts
+![License](https://img.shields.io/badge/license-MIT-green)
+![Stack](https://img.shields.io/badge/stack-FastAPI%20%7C%20React%20%7C%20PostgreSQL%20%7C%20Ollama-0B3D2E)
 
-In the project directory, you can run:
+---
 
-### `npm start`
+## Mission
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+Help founders find the most relevant investors using **only publicly available information**, analyze fit with local AI, generate personalized outreach, and manage the fundraising CRM.
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+## Principles
 
-### `npm test`
+- Production-quality, modular Clean Architecture
+- Deterministic match scores (AI explains — never invents scores)
+- Never fabricate facts; preserve citations and confidence
+- Self-hosted only: Ollama, DuckDuckGo, Scrapy/BeautifulSoup
+- No ContactOut, Crunchbase API, Tavily, Exa, or OpenAI
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Architecture (12 modules)
 
-### `npm run build`
+| # | Module | Description |
+|---|--------|-------------|
+| 1 | Startup Profile | Full founder/startup profile + AI structured summary |
+| 2 | Investor Discovery | Query generation + DuckDuckGo public search |
+| 3 | Crawler Engine | Plugin-based crawl → extract → normalize → validate |
+| 4 | Knowledge Graph | Investors, partners, funds, portfolio + pgvector |
+| 5 | Matching Engine | Weighted deterministic scoring + AI explanation |
+| 6 | Fundraising CRM | Kanban pipeline with notes, emails, meetings, tasks |
+| 7 | AI Outreach | Cold email, warm intro, LinkedIn, follow-up, thank-you |
+| 8 | Recommendations | Next investor, follow-ups, pitch tips, avoid list |
+| 9 | Dashboard | Pipeline, distributions, rates, activity timeline |
+| 10 | Background Workers | Re-crawl, news, thesis, portfolio, rematch |
+| 11 | Search | Global semantic + keyword search |
+| 12 | Admin | Crawler, jobs, blacklist, stats, DB health |
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for deep dive.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## Tech Stack
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+| Layer | Technology |
+|-------|------------|
+| Frontend | React, Vite, TypeScript, Tailwind, shadcn-style UI |
+| Backend | FastAPI, SQLAlchemy, Alembic, Pydantic |
+| Database | PostgreSQL + pgvector |
+| AI | Ollama (`gemma2:2b`, `nomic-embed-text`) |
+| Crawler | Scrapy, BeautifulSoup, Trafilatura |
+| Jobs | Redis + APScheduler |
+| Auth | JWT (email/password) |
+| Deploy | Docker Compose |
 
-### `npm run eject`
+## Quick Start (Docker)
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
+```bash
+cp .env.example .env
+docker compose up --build
+```
 
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+Services:
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
+| Service | URL |
+|---------|-----|
+| Frontend | http://localhost:3000 |
+| API | http://localhost:8000 |
+| OpenAPI docs | http://localhost:8000/docs |
+| Ollama | http://localhost:11434 |
 
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
+First boot pulls Ollama models (`gemma2:2b`, `nomic-embed-text`) — this can take several minutes.
 
-## Learn More
+Default admin is created via register at `/register`. First user can be promoted to admin in the database or via seed script.
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+## Local Development
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+```bash
+chmod +x scripts/dev-setup.sh
+./scripts/dev-setup.sh
+
+# Terminal 1 – API
+cd backend && uvicorn app.main:app --reload --port 8000
+
+# Terminal 2 – Workers
+cd backend && python -m app.workers
+
+# Terminal 3 – Frontend
+cd frontend && npm run dev
+```
+
+Frontend: http://localhost:5173  
+API: http://localhost:8000
+
+## Matching Scores (Deterministic)
+
+| Signal | Weight |
+|--------|--------|
+| Sector overlap | 25% |
+| Stage fit | 20% |
+| Country / geography | 15% |
+| Portfolio similarity | 15% |
+| Business model | 10% |
+| Investment thesis | 10% |
+| Recent activity | 5% |
+
+Scores come from rules. Local Ollama only explains the breakdown.
+
+## Project Structure
+
+```
+├── backend/                 # FastAPI Clean Architecture
+│   ├── app/
+│   │   ├── api/             # REST routers + middleware
+│   │   ├── application/     # Services + DTOs
+│   │   ├── core/            # Config, security, logging
+│   │   ├── domain/          # Domain layer
+│   │   ├── infrastructure/  # DB, AI, crawler, repos
+│   │   └── workers/         # Background scheduler
+│   ├── alembic/             # Migrations
+│   └── tests/
+├── frontend/                # React + Vite SPA
+├── docs/                    # Architecture & OpenAPI notes
+├── scripts/                 # Dev bootstrap
+├── docker-compose.yml
+└── .github/workflows/ci.yml
+```
+
+## API Overview
+
+Interactive docs: `/docs` (Swagger) and `/redoc`.
+
+Key route groups under `/api/v1`:
+
+- `POST /auth/register`, `POST /auth/login`
+- `CRUD /startups`, `POST /startups/{id}/summarize`
+- `POST /discovery/run`
+- `GET /investors`, `GET /investors/{id}`
+- `POST /matches/refresh`, `GET /matches`
+- `CRUD /pipeline`, Kanban status moves
+- `POST /outreach/generate`
+- `GET /recommendations`
+- `GET /dashboard`
+- `GET /search`
+- `GET/POST /admin/*`, `/crawler/*`
+
+## Tests
+
+```bash
+cd backend
+python3 -m pytest tests/unit -q
+python3 -m pytest tests/integration -q   # skips without DB
+```
+
+```bash
+cd frontend
+npm run build
+```
+
+## Security
+
+- JWT access + refresh tokens
+- Password hashing (bcrypt)
+- Role-based access (`founder`, `admin`, `viewer`)
+- Rate limiting middleware
+- Audit logs
+- Validated file uploads
+- SQLAlchemy parameterization (SQL injection protection)
+- XSS-safe React rendering
+
+## AI Rules
+
+1. Never fabricate facts, contacts, or scores  
+2. Always preserve source URLs when available  
+3. Mark confidence; unknown stays unknown  
+4. Use local Ollama models only  
+
+## License
+
+MIT — open-source friendly and self-hostable.
