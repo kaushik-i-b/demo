@@ -36,9 +36,10 @@ class SearchService:
         return results
 
     async def semantic_investors(self, query: str, *, limit: int = 20) -> list[dict]:
-        embedding = await self.ollama.embed(query)
-        rows = await self.repo.semantic_investors(embedding, limit=limit)
-        if not rows:
-            investors = await self.repo.investors_keyword(query, limit=limit)
-            return [{"item": investor, "score": None} for investor in investors]
-        return [{"item": investor, "score": score} for investor, score in rows]
+        embedding = await self.ollama.embed_safe(query)
+        if embedding:
+            rows = await self.repo.semantic_investors(embedding, limit=limit)
+            if rows:
+                return [{"item": investor, "score": score} for investor, score in rows]
+        investors = await self.repo.investors_keyword(query, limit=limit)
+        return [{"item": investor, "score": None} for investor in investors]

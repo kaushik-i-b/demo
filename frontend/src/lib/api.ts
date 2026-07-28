@@ -223,6 +223,37 @@ function unwrapList<T>(payload: T[] | Paginated<T> | { results?: T[]; data?: T[]
   return [];
 }
 
+function mapInvestorSearchResult(item: Record<string, unknown>): SearchResult {
+  const geographies = Array.isArray(item.geographies) ? (item.geographies as string[]) : [];
+  const sectors = Array.isArray(item.sectors) ? (item.sectors as string[]) : [];
+  const subtitleBits = [
+    geographies.slice(0, 3).join(", "),
+    sectors.slice(0, 3).join(", "),
+  ].filter(Boolean);
+  const description = typeof item.description === "string" ? item.description.trim() : "";
+  return {
+    id: String(item.id),
+    type: "investor",
+    title: String(item.name ?? "Investor"),
+    subtitle: subtitleBits.join(" · ") || (typeof item.domain === "string" ? item.domain : undefined),
+    snippet: description ? (description.length > 280 ? `${description.slice(0, 277).trimEnd()}...` : description) : undefined,
+    score: typeof item.confidence_score === "number" ? item.confidence_score : undefined,
+    url: `/investors/${item.id}`,
+  };
+}
+
+function mapStartupSearchResult(item: Record<string, unknown>): SearchResult {
+  const sectors = Array.isArray(item.sectors) ? (item.sectors as string[]).slice(0, 3).join(", ") : "";
+  const subtitle = [item.stage, item.geography, sectors].filter(Boolean).map(String).join(" · ") || undefined;
+  return {
+    id: String(item.id),
+    type: "startup",
+    title: String(item.name ?? "Startup"),
+    subtitle,
+    url: "/startup",
+  };
+}
+
 function normalizeAuth(payload: AuthResponse | AuthTokens): AuthTokens {
   if ("tokens" in payload && payload.tokens) {
     return {
@@ -802,11 +833,25 @@ export const api = {
 
   search: {
     async query(q: string, filters?: { type?: string; limit?: number }): Promise<SearchResult[]> {
-      return unwrapList(
-        await request<SearchResult[] | Paginated<SearchResult>>(
-          `/search${queryString({ q, entity_type: filters?.type, limit: filters?.limit ?? 20 })}`,
-        ),
+      const raw = await request<Record<string, unknown> | SearchResult[]>(
+        `/search${queryString({ q, entity_type: filters?.type, limit: filters?.limit ?? 20 })}`,
       );
+
+      if (Array.isArray(raw)) return raw as SearchResult[];
+      if (raw && typeof raw === "object") {
+        const results = raw.results;
+        if (Array.isArray(results) && results.length) return results as SearchResult[];
+        const items = raw.items;
+        if (Array.isArray(items) && items.length) return items as SearchResult[];
+        const investors = Array.isArray(raw.investors) ? (raw.investors as Array<Record<string, unknown>>) : [];
+        const startups = Array.isArray(raw.startups) ? (raw.startups as Array<Record<string, unknown>>) : [];
+        const mapped = [
+          ...investors.map((item) => mapInvestorSearchResult(item)),
+          ...startups.map((item) => mapStartupSearchResult(item)),
+        ];
+        if (mapped.length) return mapped;
+      }
+      return unwrapList(raw as unknown as SearchResult[] | Paginated<SearchResult>);
     },
   },
 

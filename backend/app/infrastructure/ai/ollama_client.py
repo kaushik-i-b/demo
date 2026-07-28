@@ -181,8 +181,13 @@ class OllamaClient:
 
     async def embed_safe(self, text: str) -> Optional[list[float]]:
         """Embed with graceful None fallback when Ollama is unavailable."""
+        if not text or not text.strip():
+            return None
         try:
-            return await self.embed(text)
+            embedding = await self._embed_with_retry(text.strip())
+            if not embedding:
+                return None
+            return list(embedding)
         except Exception as exc:
             logger.warning("embed_safe_fallback", error=str(exc))
             return None
