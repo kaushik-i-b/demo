@@ -1,0 +1,155 @@
+# FundRaise AI – Docker Compose
+# Self-hosted stack: PostgreSQL+pgvector, Redis, Ollama, API, worker, frontend
+# No paid APIs required.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: fundraise-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fundraise}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fundraise_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-fundraise_ai}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fundraise} -d ${POSTGRES_DB:-fundraise_ai}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: fundraise-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: fundraise-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: fundraise-ollama-init
+    depends_on:
+      ollama:
+        condition: service_started
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "Waiting for Ollama..."
+        until ollama list >/dev/null 2>&1; do sleep 2; done
+        ollama pull gemma2:2b
+        ollama pull nomic-embed-text
+        echo "Models ready."
+    restart: "no"
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fundraise-api
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-fundraise}:${POSTGRES_PASSWORD:-fundraise_secret}@postgres:5432/${POSTGRES_DB:-fundraise_ai}
+      DATABASE_URL_SYNC: postgresql://${POSTGRES_USER:-fundraise}:${POSTGRES_PASSWORD:-fundraise_secret}@postgres:5432/${POSTGRES_DB:-fundraise_ai}
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_BASE_URL: http://ollama:11434
+      UPLOAD_DIR: /app/uploads
+      SECRET_KEY: ${SECRET_KEY:-change-me-to-a-long-random-secret-key-in-production}
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000,http://localhost
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fundraise-worker
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-fundraise}:${POSTGRES_PASSWORD:-fundraise_secret}@postgres:5432/${POSTGRES_DB:-fundraise_ai}
+      DATABASE_URL_SYNC: postgresql://${POSTGRES_USER:-fundraise}:${POSTGRES_PASSWORD:-fundraise_secret}@postgres:5432/${POSTGRES_DB:-fundraise_ai}
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_BASE_URL: http://ollama:11434
+      SECRET_KEY: ${SECRET_KEY:-change-me-to-a-long-random-secret-key-in-production}
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    command: python -m app.workers
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api/v1
+    container_name: fundraise-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  ollama_data:
+
+networks:
+  default:
+    name: fundraise-net
