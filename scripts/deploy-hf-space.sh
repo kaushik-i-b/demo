@@ -70,9 +70,9 @@ elif [[ -n "${HF_NAMESPACE:-}" ]]; then
   SPACE_ID="${HF_NAMESPACE}/${SPACE_SLUG}"
 else
   log "discovering Hugging Face username from HF_TOKEN"
-  WHOAMI_JSON="$(hf auth whoami --token "${HF_TOKEN}" --format json)"
+  WHOAMI_JSON="$(HF_TOKEN="${HF_TOKEN}" hf auth whoami --format json)"
   HF_USERNAME="$(
-    "${PYTHON_BIN}" -c 'import json, sys; data=json.load(sys.stdin); print(data.get("name") or data.get("username") or "")' \
+    "${PYTHON_BIN}" -c 'import json, sys; data=json.load(sys.stdin); print(data.get("name") or data.get("username") or data.get("user") or "")' \
       <<<"${WHOAMI_JSON}"
   )"
   if [[ -z "${HF_USERNAME}" ]]; then
