@@ -12,12 +12,22 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
 from app.api.deps import check_rate_limit, client_identifier
-from app.core.exceptions import AppError
+from app.core.config import get_settings
+from app.core.exceptions import AppError, RateLimitError
 from app.core.logging import get_logger
 from app.infrastructure.database.models import AuditLog
 from app.infrastructure.database.session import AsyncSessionLocal
 
 logger = get_logger(__name__)
+
+_RATE_LIMIT_EXEMPT_PREFIXES = (
+    "/health",
+    "/docs",
+    "/openapi.json",
+    "/redoc",
+    "/assets/",
+    "/favicon",
+)
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -26,9 +36,37 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
-        if request.url.path in {"/health", "/docs", "/openapi.json"}:
+        path = request.url.path
+        if any(path == prefix or path.startswith(prefix) for prefix in _RATE_LIMIT_EXEMPT_PREFIXES):
             return await call_next(request)
-        check_rate_limit(f"ip:{client_identifier(request)}")
+
+        settings = get_settings()
+        authenticated = bool(request.headers.get("authorization"))
+        limit = (
+            settings.rate_limit_authenticated_per_minute
+            if authenticated
+            else settings.rate_limit_per_minute
+        )
+        key = f"ip:{client_identifier(request)}"
+        if authenticated:
+            # Prefer per-IP+auth bucket so polling UIs share headroom without
+            # colliding with anonymous traffic.
+            key = f"auth:{client_identifier(request)}"
+
+        try:
+            check_rate_limit(key, limit=limit)
+        except RateLimitError as exc:
+            # Return directly — raising inside BaseHTTPMiddleware becomes an
+            # ExceptionGroup and leaks HTML tracebacks to the SPA.
+            return JSONResponse(
+                status_code=exc.status_code,
+                content={
+                    "code": exc.code,
+                    "message": exc.message,
+                    "details": exc.details,
+                },
+                headers={"Retry-After": "15"},
+            )
         return await call_next(request)
 
 

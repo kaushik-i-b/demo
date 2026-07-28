@@ -66,7 +66,8 @@ class Settings(BaseSettings):
     worker_match_refresh_interval_hours: int = 24
     worker_news_refresh_interval_hours: int = 48
 
-    rate_limit_per_minute: int = 60
+    rate_limit_per_minute: int = 300
+    rate_limit_authenticated_per_minute: int = 900
     log_level: str = "INFO"
     log_json: bool = True
 

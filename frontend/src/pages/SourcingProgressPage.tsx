@@ -50,7 +50,11 @@ export function SourcingProgressPage() {
       setResults(loadedResults);
       setDomain((current) => current || loadedJob.current_domain || "");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load sourcing progress.");
+      const message = err instanceof Error ? err.message : "Could not load sourcing progress.";
+      // Keep showing the last good snapshot during rate-limit / transient poll failures.
+      if (showLoading) {
+        setError(message.includes("Rate limit") ? "Too many refreshes — wait a moment and retry." : message);
+      }
     } finally {
       if (showLoading) setLoading(false);
     }
@@ -62,15 +66,22 @@ export function SourcingProgressPage() {
 
   useEffect(() => {
     if (!jobId) return undefined;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     const socket = connectSourcingSocket(jobId, {
       onOpen: () => setSocketState("live"),
       onClose: () => setSocketState("reconnecting"),
       onError: () => setSocketState("reconnecting"),
       onMessage: () => {
-        void load(false);
+        if (debounceTimer) window.clearTimeout(debounceTimer);
+        debounceTimer = window.setTimeout(() => {
+          void load(false);
+        }, 1500);
       },
     });
-    return () => socket.close();
+    return () => {
+      if (debounceTimer) window.clearTimeout(debounceTimer);
+      socket.close();
+    };
   }, [jobId, load]);
 
   const progress = jobProgress(job);

@@ -120,7 +120,14 @@ async function parseResponse<T>(response: Response): Promise<T> {
         }
       }
     } else if (typeof payload === "string" && payload) {
-      message = payload.slice(0, 300);
+      const cleaned = payload.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      if (/rate limit/i.test(cleaned)) {
+        message = "Rate limit exceeded";
+      } else if (/Exception Group|Traceback/i.test(cleaned)) {
+        message = "Server temporarily unavailable — retry in a moment";
+      } else {
+        message = cleaned.slice(0, 240);
+      }
     }
     throw new ApiError(message, response.status, payload);
   }
