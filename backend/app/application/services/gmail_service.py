@@ -39,6 +39,13 @@ class GmailService:
         self.connections = AsyncRepository[GmailConnection](session, GmailConnection)
 
     def authorization_url(self, user: User) -> dict:
+        if self._demo_enabled():
+            # Frontend should call /gmail/demo-connect instead; keep a friendly error.
+            raise AppError(
+                "Gmail is running in demo mode — use Connect Demo Gmail",
+                code="gmail_demo_mode",
+                status_code=400,
+            )
         settings = self._require_settings()
         state = self._state_for_user(user)
         params = {
@@ -50,11 +57,31 @@ class GmailService:
             "prompt": "consent",
             "state": state,
         }
+        url = f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
         return {
-            "authorization_url": f"{GOOGLE_AUTH_URL}?{urlencode(params)}",
+            "authorization_url": url,
+            "authorize_url": url,
             "state": state,
             "scopes": GMAIL_SCOPES,
         }
+
+    async def connect_demo(self, user: User) -> GmailConnection:
+        """Create a local demo Gmail connection without Google OAuth."""
+        if not self._demo_enabled():
+            raise AppError(
+                "Gmail demo mode is disabled",
+                code="gmail_demo_disabled",
+                status_code=400,
+            )
+        settings = get_settings()
+        email = settings.gmail_demo_email or user.email
+        token_data = {
+            "access_token": f"demo-access-{user.id}",
+            "refresh_token": f"demo-refresh-{user.id}",
+            "expires_in": 60 * 60 * 24 * 30,
+            "scope": " ".join(GMAIL_SCOPES) + " demo",
+        }
+        return await self._upsert_connection(user, email, token_data)
 
     async def exchange_code(
         self,
@@ -63,6 +90,8 @@ class GmailService:
         *,
         state: str | None = None,
     ) -> GmailConnection:
+        if self._demo_enabled() and (code or "").startswith("demo"):
+            return await self.connect_demo(user)
         settings = self._require_settings()
         if state and state != self._state_for_user(user):
             raise AppError("Invalid Gmail OAuth state", code="gmail_oauth_state", status_code=400)
@@ -89,14 +118,57 @@ class GmailService:
         return await self._upsert_connection(user, email, token_data)
 
     async def status(self, user: User) -> dict:
+        settings = get_settings()
+        demo = self._demo_enabled()
+        oauth_configured = bool(
+            settings.gmail_client_id
+            and settings.gmail_client_secret
+            and settings.gmail_redirect_uri
+        )
+        configured = demo or oauth_configured
         connection = await self._active_connection(user.id)
+        if not configured:
+            return {
+                "connected": False,
+                "configured": False,
+                "demo_mode": False,
+                "email": None,
+                "scopes": [],
+                "token_expiry": None,
+                "redirect_uri": settings.gmail_redirect_uri,
+                "message": (
+                    "Gmail OAuth is not configured. Set GMAIL_CLIENT_ID, "
+                    "GMAIL_CLIENT_SECRET, and GMAIL_REDIRECT_URI, then restart the API."
+                ),
+            }
         if connection is None:
-            return {"connected": False, "email": None, "scopes": [], "token_expiry": None}
+            return {
+                "connected": False,
+                "configured": True,
+                "demo_mode": demo,
+                "email": None,
+                "scopes": [],
+                "token_expiry": None,
+                "redirect_uri": settings.gmail_redirect_uri,
+                "message": (
+                    "Demo mode is on — connect a local Gmail workspace without Google OAuth."
+                    if demo
+                    else "Connect Gmail to create drafts and approve sends."
+                ),
+            }
         return {
             "connected": True,
+            "configured": True,
+            "demo_mode": demo or self._is_demo_connection(connection),
             "email": connection.email,
             "scopes": connection.scopes or [],
             "token_expiry": connection.token_expiry,
+            "redirect_uri": settings.gmail_redirect_uri,
+            "message": (
+                "Demo Gmail connected. Drafts and sends stay local — no real email is delivered."
+                if demo or self._is_demo_connection(connection)
+                else None
+            ),
         }
 
     async def disconnect(self, user: User) -> None:
@@ -120,9 +192,12 @@ class GmailService:
         await self.session.flush()
         connection = await self._active_connection(user.id)
         if payload.create_in_gmail and connection is not None:
-            self._require_settings()
-            gmail_draft_id = await self._create_gmail_draft(connection, draft)
-            draft.gmail_draft_id = gmail_draft_id
+            if self._demo_enabled() or self._is_demo_connection(connection):
+                draft.gmail_draft_id = f"demo-draft-{draft.id}"
+            else:
+                self._require_settings()
+                gmail_draft_id = await self._create_gmail_draft(connection, draft)
+                draft.gmail_draft_id = gmail_draft_id
         await self.session.flush()
         await self.session.refresh(draft)
         return draft
@@ -145,7 +220,6 @@ class GmailService:
         return draft
 
     async def approve_and_send(self, user: User, draft_id: UUID) -> EmailDraft:
-        self._require_settings()
         draft = await self._draft_for_user(user, draft_id)
         if draft.status == "sent":
             return draft
@@ -158,8 +232,14 @@ class GmailService:
                 code="gmail_not_connected",
                 status_code=400,
             )
-        message_id = await self._send_gmail_message(connection, draft)
-        draft.gmail_message_id = message_id
+        if self._demo_enabled() or self._is_demo_connection(connection):
+            draft.gmail_message_id = f"demo-msg-{draft.id}"
+            if not draft.gmail_draft_id:
+                draft.gmail_draft_id = f"demo-draft-{draft.id}"
+        else:
+            self._require_settings()
+            message_id = await self._send_gmail_message(connection, draft)
+            draft.gmail_message_id = message_id
         draft.status = "sent"
         draft.sent_at = datetime.now(timezone.utc)
         await self.session.flush()
@@ -340,8 +420,26 @@ class GmailService:
         return Fernet(base64.urlsafe_b64encode(digest))
 
     @staticmethod
+    def _demo_enabled() -> bool:
+        settings = get_settings()
+        if settings.gmail_demo_mode:
+            return True
+        # Auto-demo when OAuth credentials are missing.
+        return not (
+            settings.gmail_client_id
+            and settings.gmail_client_secret
+            and settings.gmail_redirect_uri
+        )
+
+    @staticmethod
+    def _is_demo_connection(connection: GmailConnection) -> bool:
+        return "demo" in (connection.scopes or [])
+
+    @staticmethod
     def _require_settings():
         settings = get_settings()
+        if GmailService._demo_enabled():
+            return settings
         if not (
             settings.gmail_client_id
             and settings.gmail_client_secret

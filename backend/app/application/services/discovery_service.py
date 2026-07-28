@@ -1,8 +1,9 @@
-"""Investor discovery service using local rules and DuckDuckGo."""
+"""Investor discovery service using local rules, DuckDuckGo, and seed fallback."""
 
 from __future__ import annotations
 
 import asyncio
+import logging
 from urllib.parse import urlparse
 from uuid import UUID
 
@@ -13,9 +14,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.infrastructure.ai.ollama_client import get_ollama_client
 from app.infrastructure.ai.prompts import QUERY_GENERATION_SYSTEM, query_generation_prompt
 from app.infrastructure.database.models import DiscoveredDomain, JobType, Startup, User
+from app.infrastructure.discovery.seed_catalog import filter_seed_investors
 from app.infrastructure.repositories.investor_repo import InvestorRepository
 from app.infrastructure.repositories.job_repo import JobRepository
 from app.infrastructure.repositories.startup_repo import StartupRepository
+
+logger = logging.getLogger(__name__)
 
 
 class DiscoveryService:
@@ -56,12 +60,14 @@ class DiscoveryService:
             return []
         queries = await self.generate_queries(startup)
         discovered: list[DiscoveredDomain] = []
+        seen: set[str] = set()
         for query in queries:
             results = await self._search_duckduckgo(query, max_results_per_query)
             for result in results:
                 domain = self.normalized_domain(result.get("href") or result.get("url"))
-                if not domain or await self.investors.is_blacklisted_domain(domain):
+                if not domain or domain in seen or await self.investors.is_blacklisted_domain(domain):
                     continue
+                seen.add(domain)
                 existing = await self.investors.get_discovered_domain(domain)
                 if existing is not None:
                     discovered.append(existing)
@@ -79,6 +85,37 @@ class DiscoveryService:
                     }
                 )
                 discovered.append(item)
+
+        if len(discovered) < 8:
+            seeds = filter_seed_investors(
+                sectors=list(startup.sectors or []),
+                stages=[startup.stage.value],
+                geographies=[startup.geography],
+                limit=20,
+            )
+            for seed in seeds:
+                domain = str(seed["domain"]).lower()
+                if domain in seen or await self.investors.is_blacklisted_domain(domain):
+                    continue
+                seen.add(domain)
+                existing = await self.investors.get_discovered_domain(domain)
+                if existing is not None:
+                    discovered.append(existing)
+                    continue
+                item = await self.investors.create_discovered_domain(
+                    {
+                        "domain": domain,
+                        "url": seed.get("website") or f"https://{domain}",
+                        "title": seed.get("name"),
+                        "snippet": seed.get("investment_thesis"),
+                        "query_used": "seed_catalog",
+                        "startup_id": startup.id,
+                        "status": "pending",
+                        "source": "seed_catalog",
+                    }
+                )
+                discovered.append(item)
+
         await self.jobs.enqueue(
             JobType.CRAWL,
             {"domains": [item.domain for item in discovered], "startup_id": str(startup.id)},
@@ -101,12 +138,22 @@ class DiscoveryService:
 
     async def _search_duckduckgo(self, query: str, max_results: int) -> list[dict]:
         def run() -> list[dict]:
-            with DDGS() as ddgs:
-                return list(ddgs.text(query, max_results=max_results))
+            last_error: Exception | None = None
+            for backend in ("api", "html", "lite"):
+                try:
+                    with DDGS() as ddgs:
+                        return list(ddgs.text(query, max_results=max_results, backend=backend))
+                except Exception as exc:  # noqa: BLE001
+                    last_error = exc
+                    continue
+            if last_error is not None:
+                raise last_error
+            return []
 
         try:
             return await asyncio.to_thread(run)
-        except Exception:
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("DuckDuckGo search failed for %r: %s", query, exc)
             return []
 
     @staticmethod

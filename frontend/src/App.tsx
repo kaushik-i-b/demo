@@ -19,6 +19,7 @@ import { SearchPage } from "./pages/SearchPage";
 import { SearchBuilderPage } from "./pages/SearchBuilderPage";
 import { SearchProfilesPage } from "./pages/SearchProfilesPage";
 import { SmartRepliesPage } from "./pages/SmartRepliesPage";
+import { SourcingJobsPage } from "./pages/SourcingJobsPage";
 import { SourcingPlanPage } from "./pages/SourcingPlanPage";
 import { SourcingProgressPage } from "./pages/SourcingProgressPage";
 import { StartupProfilePage } from "./pages/StartupProfilePage";
@@ -76,7 +77,7 @@ export default function App() {
           <Route path="/searches" element={<SearchProfilesPage />} />
           <Route path="/searches/new" element={<SearchBuilderPage />} />
           <Route path="/searches/:id" element={<SearchBuilderPage />} />
-          <Route path="/sourcing" element={<Navigate to="/searches" replace />} />
+          <Route path="/sourcing" element={<SourcingJobsPage />} />
           <Route path="/sourcing/:jobId" element={<SourcingProgressPage />} />
           <Route path="/sourcing/:jobId/plan" element={<SourcingPlanPage />} />
           <Route path="/gmail" element={<GmailPage />} />

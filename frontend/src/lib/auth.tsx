@@ -54,6 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error("Login succeeded but no access token was returned");
     }
     tokenStorage.set(result.access_token);
+    if (result.refresh_token) tokenStorage.setRefresh(result.refresh_token);
     setToken(result.access_token);
     if (result.user) {
       setUser(result.user);
@@ -68,6 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error("Registration succeeded but no access token was returned");
     }
     tokenStorage.set(result.access_token);
+    if (result.refresh_token) tokenStorage.setRefresh(result.refresh_token);
     setToken(result.access_token);
     setUser(result.user ?? (await api.auth.me()));
   }, []);

@@ -679,7 +679,9 @@ class SourcingJob(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         PGUUID(as_uuid=True), ForeignKey("startups.id"), index=True
     )
     search_profile_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), ForeignKey("investor_search_profiles.id"), index=True
+        PGUUID(as_uuid=True),
+        ForeignKey("investor_search_profiles.id", ondelete="RESTRICT"),
+        index=True,
     )
     created_by: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("users.id"), index=True
@@ -714,7 +716,8 @@ class SourcingJob(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
 
     search_profile: Mapped[InvestorSearchProfile] = relationship(
-        back_populates="sourcing_jobs"
+        back_populates="sourcing_jobs",
+        passive_deletes=True,
     )
     events: Mapped[list["SourcingJobEvent"]] = relationship(
         back_populates="job",

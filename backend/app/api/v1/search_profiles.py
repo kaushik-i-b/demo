@@ -35,7 +35,7 @@ async def list_search_profiles(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     startup_id: UUID | None = None,
-    active_only: bool = False,
+    active_only: bool = Query(True),
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):

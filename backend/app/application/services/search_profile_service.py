@@ -120,8 +120,15 @@ class SearchProfileService:
         return await self.repo.update(profile, data)
 
     async def delete(self, user: User, profile_id: UUID) -> None:
+        """Archive a search profile.
+
+        Hard deletes break when sourcing_jobs still reference the profile
+        (search_profile_id is NOT NULL). Soft-archive keeps history intact.
+        """
         profile = await self.get_for_user(user, profile_id)
-        await self.repo.delete(profile)
+        if not profile.is_active:
+            return
+        await self.repo.update(profile, {"is_active": False})
 
     @staticmethod
     def _normalize_domains(domains: list[str]) -> list[str]:

@@ -43,9 +43,9 @@ export function SearchPage() {
   return (
     <div className="page-shell">
       <PageHeader
-        eyebrow="Semantic search"
+        eyebrow="Investor search"
         title="Search across the fundraising knowledge graph."
-        description="Ask for investor thesis cues, portfolio patterns, partner expertise, recommendations, CRM context, or startup profile details."
+        description="Try natural language like “investors in India” or “AI SaaS seed Europe” to find matching investors and startups in your workspace."
       />
 
       <Panel>
@@ -67,7 +67,7 @@ export function SearchPage() {
 
       <div className="mt-6">
         {!searched ? (
-          <EmptyState title="Start a semantic search" description="Use natural language to retrieve the most relevant investor, portfolio, partner, and CRM records." />
+          <EmptyState title="Start a search" description="Use natural language to find relevant investors and startups already in the graph." />
         ) : null}
         {searched && !loading && !results.length ? (
           <EmptyState title="No results found" description="Try a broader query, remove the type filter, or run discovery and matching to enrich the graph." />

@@ -39,8 +39,8 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
 
     jwt_algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60
-    refresh_token_expire_days: int = 7
+    access_token_expire_minutes: int = 720
+    refresh_token_expire_days: int = 14
 
     ollama_base_url: str = "http://localhost:11434"
     ollama_chat_model: str = "gemma2:2b"
@@ -50,7 +50,10 @@ class Settings(BaseSettings):
 
     gmail_client_id: str | None = None
     gmail_client_secret: str | None = None
-    gmail_redirect_uri: str | None = None
+    gmail_redirect_uri: str | None = "http://127.0.0.1:8000/gmail"
+    # When true (default), Gmail works without Google OAuth — local demo only.
+    gmail_demo_mode: bool = True
+    gmail_demo_email: str = "demo.founder@fundraise.ai"
 
     upload_dir: str = "./uploads"
     max_upload_size_mb: int = 25
@@ -66,7 +69,8 @@ class Settings(BaseSettings):
     worker_match_refresh_interval_hours: int = 24
     worker_news_refresh_interval_hours: int = 48
 
-    rate_limit_per_minute: int = 60
+    rate_limit_per_minute: int = 300
+    rate_limit_authenticated_per_minute: int = 900
     log_level: str = "INFO"
     log_json: bool = True
 

@@ -528,15 +528,21 @@ export interface SourcingResult extends Timestamped {
 
 export interface GmailStatus {
   connected: boolean;
+  configured?: boolean;
+  demo_mode?: boolean;
   email?: string | null;
   expires_at?: string | null;
+  token_expiry?: string | null;
   scopes?: string[];
   message?: string | null;
+  redirect_uri?: string | null;
 }
 
 export interface GmailAuthorizeUrl {
   authorize_url: string;
+  authorization_url?: string;
   state?: string;
+  scopes?: string[];
 }
 
 export interface EmailDraft extends Timestamped {
