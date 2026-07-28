@@ -32,8 +32,25 @@ async def authorization_url(
     return GmailService(session).authorization_url(user)
 
 
+@router.get("/authorize-url", response_model=GmailAuthorizationUrl, include_in_schema=False)
+async def authorize_url_alias(
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    return GmailService(session).authorization_url(user)
+
+
 @router.post("/exchange", response_model=GmailConnectionRead)
 async def exchange_code(
+    payload: GmailExchangeCodeRequest,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    return await GmailService(session).exchange_code(user, payload.code, state=payload.state)
+
+
+@router.post("/callback", response_model=GmailConnectionRead, include_in_schema=False)
+async def callback_alias(
     payload: GmailExchangeCodeRequest,
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
