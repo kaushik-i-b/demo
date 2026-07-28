@@ -839,18 +839,33 @@ function mapSourcingJobStatus(status: unknown): SourcingJob["status"] {
 function fromBackendSourcingJob(raw: Record<string, unknown>): SourcingJob {
   const domainsFound = Number(raw.domains_found ?? 0);
   const domainsCrawled = Number(raw.domains_crawled ?? 0);
-  const progressDict = (raw.progress && typeof raw.progress === "object" ? raw.progress : {}) as Record<string, unknown>;
   const percent =
     typeof raw.progress === "number"
       ? raw.progress
       : domainsFound > 0
         ? Math.round((domainsCrawled / domainsFound) * 100)
         : 0;
+  const plan = (raw.plan && typeof raw.plan === "object" ? raw.plan : null) as Record<string, unknown> | null;
+  const planProfile = (plan?.search_profile && typeof plan.search_profile === "object"
+    ? plan.search_profile
+    : null) as Record<string, unknown> | null;
   const searchProfileRaw = raw.search_profile;
   const searchProfile =
     searchProfileRaw && typeof searchProfileRaw === "object"
       ? fromBackendSearchProfile(searchProfileRaw as Record<string, unknown>)
-      : null;
+      : planProfile
+        ? {
+            id: String(planProfile.id ?? raw.search_profile_id ?? ""),
+            name: String(planProfile.name ?? "Sourcing job"),
+            investor_types: [],
+            stages: [],
+            geographies: [],
+            sectors: [],
+            keywords: [],
+            exclude_keywords: [],
+            exclude_domains: [],
+          }
+        : null;
 
   return {
     id: String(raw.id),
@@ -871,7 +886,6 @@ function fromBackendSourcingJob(raw: Record<string, unknown>): SourcingJob {
       results_found: Number(raw.profiles_created ?? 0),
       results_verified: Number(raw.profiles_verified ?? 0),
       matches_created: Number(raw.matches_created ?? 0),
-      ...(typeof progressDict === "object" ? {} : {}),
     },
     started_at: (raw.started_at as string | null) ?? null,
     completed_at: (raw.completed_at as string | null) ?? null,

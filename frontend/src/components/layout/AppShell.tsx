@@ -38,8 +38,17 @@ const navItems = [
   { to: "/admin", label: "Admin", icon: Settings },
 ];
 
+function navItemIsActive(pathname: string, to: string): boolean {
+  if (to === "/dashboard") return pathname === "/" || pathname.startsWith("/dashboard");
+  if (to === "/search") return pathname === "/search" || pathname.startsWith("/search?");
+  if (to === "/searches") return pathname === "/searches" || pathname.startsWith("/searches/");
+  if (to === "/sourcing") return pathname === "/sourcing" || pathname.startsWith("/sourcing/");
+  return pathname === to || pathname.startsWith(`${to}/`);
+}
+
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
+  const location = useLocation();
 
   return (
     <div className="flex h-full flex-col">
@@ -56,22 +65,23 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <nav className="flex-1 space-y-1 px-3">
-        {navItems.map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              cn(
+        {navItems.map(({ to, label, icon: Icon }) => {
+          const active = navItemIsActive(location.pathname, to);
+          return (
+            <NavLink
+              key={to}
+              to={to}
+              onClick={onNavigate}
+              className={cn(
                 "flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold transition",
-                isActive ? "bg-white text-forest shadow-sm" : "text-white/78 hover:bg-white/10 hover:text-white",
-              )
-            }
-          >
-            <Icon className="h-4 w-4" />
-            {label}
-          </NavLink>
-        ))}
+                active ? "bg-white text-forest shadow-sm" : "text-white/78 hover:bg-white/10 hover:text-white",
+              )}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </NavLink>
+          );
+        })}
       </nav>
 
       <div className="m-3 rounded-3xl border border-white/10 bg-white/8 p-3">
@@ -96,7 +106,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
-  const current = navItems.find((item) => location.pathname.startsWith(item.to));
+  const current = navItems.find((item) => navItemIsActive(location.pathname, item.to));
 
   return (
     <div className="min-h-screen">
