@@ -89,13 +89,13 @@ export function MatchesPage() {
                   <div className="rounded-2xl bg-white/55 p-4">
                     <h4 className="font-semibold text-forest">Strengths</h4>
                     <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-muted-foreground">
-                      {(match.strengths.length ? match.strengths : ["Awaiting positive signal extraction."]).map((item) => <li key={item}>{item}</li>)}
+                      {((match.strengths ?? []).length ? match.strengths : ["Awaiting positive signal extraction."]).map((item) => <li key={item}>{item}</li>)}
                     </ul>
                   </div>
                   <div className="rounded-2xl bg-white/55 p-4">
                     <h4 className="font-semibold text-forest">Watch-outs</h4>
                     <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-muted-foreground">
-                      {(match.weaknesses.length ? match.weaknesses : ["No concerns captured yet."]).map((item) => <li key={item}>{item}</li>)}
+                      {((match.weaknesses ?? []).length ? match.weaknesses : ["No concerns captured yet."]).map((item) => <li key={item}>{item}</li>)}
                     </ul>
                   </div>
                 </div>
@@ -103,7 +103,7 @@ export function MatchesPage() {
                 <div className="mt-5 rounded-2xl bg-gold/12 p-4">
                   <h4 className="flex items-center gap-2 font-semibold text-forest"><BrainCircuit className="h-4 w-4" /> Recommended next steps</h4>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {(match.recommendations.length ? match.recommendations : ["Add to pipeline", "Review thesis", "Generate outreach"]).map((item) => (
+                    {((match.recommendations ?? []).length ? match.recommendations : ["Add to pipeline", "Review thesis", "Generate outreach"]).map((item) => (
                       <Badge key={item} variant="outline">{item}</Badge>
                     ))}
                   </div>

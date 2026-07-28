@@ -242,8 +242,49 @@ export const api = {
   },
 
   workspace: {
-    status(): Promise<WorkspaceStatus> {
-      return request<WorkspaceStatus>("/workspace/status");
+    async status(): Promise<WorkspaceStatus> {
+      const raw = await request<Record<string, unknown>>("/workspace/status");
+      const running = Array.isArray(raw.running_jobs)
+        ? (raw.running_jobs as Record<string, unknown>[]).map(fromBackendSourcingJob)
+        : [];
+      const strongest = Array.isArray(raw.strongest_matches)
+        ? (raw.strongest_matches as Record<string, unknown>[]).map((item) =>
+            fromBackendSourcingResult({
+              id: item.match_id ?? item.id ?? item.investor_id,
+              investor_id: item.investor_id,
+              match_score: item.score,
+              score: item.score,
+              name: item.investor_name ?? item.name,
+              action: "none",
+              evidence: {},
+              source_urls: [],
+              confidence: 0,
+              verification_status: "verified",
+            }),
+          )
+        : [];
+      const discoveries = Array.isArray(raw.recent_discoveries)
+        ? (raw.recent_discoveries as Record<string, unknown>[]).map((item, index) =>
+            fromBackendSourcingResult({
+              id: item.id ?? `${item.domain ?? "discovery"}-${index}`,
+              name: item.title ?? item.name ?? item.domain ?? "Discovered domain",
+              domain: item.domain,
+              website: item.url ?? item.website,
+              evidence: {},
+              source_urls: item.url ? [String(item.url)] : [],
+              match_score: 0,
+              confidence: 0,
+              verification_status: String(item.status ?? "pending"),
+              action: "none",
+            }),
+          )
+        : [];
+      return {
+        ...(raw as unknown as WorkspaceStatus),
+        running_jobs: running,
+        strongest_matches: strongest,
+        recent_discoveries: discoveries,
+      };
     },
   },
 
@@ -315,56 +356,76 @@ export const api = {
       const searchProfileId =
         (payload as { search_profile_id?: ID }).search_profile_id ??
         (payload as Partial<SourcingJob>).search_profile_id;
-      return request<SourcingJob>("/sourcing/jobs", {
-        method: "POST",
-        body: JSON.stringify({ search_profile_id: searchProfileId }),
-      });
+      return (async () => {
+        const raw = await request<Record<string, unknown>>("/sourcing/jobs", {
+          method: "POST",
+          body: JSON.stringify({ search_profile_id: searchProfileId }),
+        });
+        return fromBackendSourcingJob(raw);
+      })();
     },
     async listJobs(params?: { status?: string; search_profile_id?: ID }): Promise<SourcingJob[]> {
-      return unwrapList(
-        await request<SourcingJob[] | Paginated<SourcingJob>>(
-          `/sourcing/jobs${queryString({ status: params?.status, search_profile_id: params?.search_profile_id })}`,
+      const status = params?.status === "running" ? undefined : params?.status;
+      const rows = unwrapList(
+        await request<Record<string, unknown>[] | Paginated<Record<string, unknown>>>(
+          `/sourcing/jobs${queryString({ status, search_profile_id: params?.search_profile_id })}`,
         ),
+      ).map(fromBackendSourcingJob);
+      if (params?.status === "running") {
+        return rows.filter((job) => ["running", "queued", "discovering", "crawling", "extracting", "verifying", "matching"].includes(job.status));
+      }
+      return rows;
+    },
+    async getJob(id: ID): Promise<SourcingJob> {
+      return fromBackendSourcingJob(await request<Record<string, unknown>>(`/sourcing/jobs/${id}`));
+    },
+    async start(id: ID): Promise<SourcingJob> {
+      return fromBackendSourcingJob(await request<Record<string, unknown>>(`/sourcing/jobs/${id}/start`, { method: "POST" }));
+    },
+    async pause(id: ID): Promise<SourcingJob> {
+      return fromBackendSourcingJob(await request<Record<string, unknown>>(`/sourcing/jobs/${id}/pause`, { method: "POST" }));
+    },
+    async resume(id: ID): Promise<SourcingJob> {
+      return fromBackendSourcingJob(await request<Record<string, unknown>>(`/sourcing/jobs/${id}/resume`, { method: "POST" }));
+    },
+    async cancel(id: ID): Promise<SourcingJob> {
+      return fromBackendSourcingJob(await request<Record<string, unknown>>(`/sourcing/jobs/${id}/cancel`, { method: "POST" }));
+    },
+    async excludeDomain(id: ID, payload: { domain: string; reason?: string }): Promise<SourcingJob> {
+      return fromBackendSourcingJob(
+        await request<Record<string, unknown>>(`/sourcing/jobs/${id}/exclude-domain`, {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }),
       );
     },
-    getJob(id: ID): Promise<SourcingJob> {
-      return request<SourcingJob>(`/sourcing/jobs/${id}`);
-    },
-    start(id: ID): Promise<SourcingJob> {
-      return request<SourcingJob>(`/sourcing/jobs/${id}/start`, { method: "POST" });
-    },
-    pause(id: ID): Promise<SourcingJob> {
-      return request<SourcingJob>(`/sourcing/jobs/${id}/pause`, { method: "POST" });
-    },
-    resume(id: ID): Promise<SourcingJob> {
-      return request<SourcingJob>(`/sourcing/jobs/${id}/resume`, { method: "POST" });
-    },
-    cancel(id: ID): Promise<SourcingJob> {
-      return request<SourcingJob>(`/sourcing/jobs/${id}/cancel`, { method: "POST" });
-    },
-    excludeDomain(id: ID, payload: { domain: string; reason?: string }): Promise<SourcingJob> {
-      return request<SourcingJob>(`/sourcing/jobs/${id}/exclude-domain`, {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-    },
-    skipDomain(id: ID, payload: { domain: string; reason?: string }): Promise<SourcingJob> {
-      return request<SourcingJob>(`/sourcing/jobs/${id}/skip-domain`, {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
+    async skipDomain(id: ID, payload: { domain: string; reason?: string }): Promise<SourcingJob> {
+      return fromBackendSourcingJob(
+        await request<Record<string, unknown>>(`/sourcing/jobs/${id}/skip-domain`, {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }),
+      );
     },
     async events(id: ID): Promise<SourcingEvent[]> {
-      return unwrapList(await request<SourcingEvent[] | Paginated<SourcingEvent>>(`/sourcing/jobs/${id}/events`));
+      const rows = unwrapList(
+        await request<Record<string, unknown>[] | Paginated<Record<string, unknown>>>(`/sourcing/jobs/${id}/events`),
+      );
+      return rows.map(fromBackendSourcingEvent);
     },
     async results(id: ID): Promise<SourcingResult[]> {
-      return unwrapList(await request<SourcingResult[] | Paginated<SourcingResult>>(`/sourcing/jobs/${id}/results`));
+      const rows = unwrapList(
+        await request<Record<string, unknown>[] | Paginated<Record<string, unknown>>>(`/sourcing/jobs/${id}/results`),
+      );
+      return rows.map(fromBackendSourcingResult);
     },
-    updateResult(id: ID, payload: Partial<SourcingResult>): Promise<SourcingResult> {
-      return request<SourcingResult>(`/sourcing/results/${id}`, {
+    async updateResult(id: ID, payload: Partial<SourcingResult>): Promise<SourcingResult> {
+      const action = payload.status ?? (payload as { action?: string }).action;
+      const raw = await request<Record<string, unknown>>(`/sourcing/results/${id}`, {
         method: "PATCH",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ action }),
       });
+      return fromBackendSourcingResult(raw);
     },
   },
 
@@ -725,7 +786,7 @@ function fromBackendSearchProfile(raw: Record<string, unknown>): SearchProfile {
     description: (raw.portfolio_similarity as string | null) ?? null,
     status: raw.is_active === false ? "archived" : "active",
     investor_types: (raw.investor_types as SearchProfile["investor_types"]) ?? [],
-    stages: (raw.funding_stages as SearchProfile["stages"]) ?? [],
+    stages: (raw.funding_stages as SearchProfile["stages"]) ?? ((raw.stages as SearchProfile["stages"]) ?? []),
     geographies: (raw.geographies as string[]) ?? [],
     sectors: (raw.sectors as string[]) ?? [],
     check_size_min: (raw.cheque_size_min as number | null) ?? null,
@@ -740,6 +801,160 @@ function fromBackendSearchProfile(raw: Record<string, unknown>): SearchProfile {
     exclude_domains: (raw.exclude_domains as string[]) ?? [],
     max_depth: (raw.max_crawl_depth as number | null) ?? 2,
     max_domains: (raw.max_domains as number | null) ?? 50,
+    created_at: raw.created_at as string | undefined,
+    updated_at: raw.updated_at as string | undefined,
+  };
+}
+
+const RUNNING_BACKEND_STATUSES = new Set([
+  "queued",
+  "discovering",
+  "crawling",
+  "extracting",
+  "verifying",
+  "matching",
+]);
+
+function mapSourcingJobStatus(status: unknown): SourcingJob["status"] {
+  const value = String(status ?? "draft");
+  if (value === "draft" || value === "waiting_approval") return "planned";
+  if (RUNNING_BACKEND_STATUSES.has(value)) return "running";
+  if (value === "paused") return "paused";
+  if (value === "completed") return "completed";
+  if (value === "failed") return "failed";
+  if (value === "cancelled") return "cancelled";
+  return value as SourcingJob["status"];
+}
+
+function fromBackendSourcingJob(raw: Record<string, unknown>): SourcingJob {
+  const domainsFound = Number(raw.domains_found ?? 0);
+  const domainsCrawled = Number(raw.domains_crawled ?? 0);
+  const progressDict = (raw.progress && typeof raw.progress === "object" ? raw.progress : {}) as Record<string, unknown>;
+  const percent =
+    typeof raw.progress === "number"
+      ? raw.progress
+      : domainsFound > 0
+        ? Math.round((domainsCrawled / domainsFound) * 100)
+        : 0;
+  const searchProfileRaw = raw.search_profile;
+  const searchProfile =
+    searchProfileRaw && typeof searchProfileRaw === "object"
+      ? fromBackendSearchProfile(searchProfileRaw as Record<string, unknown>)
+      : null;
+
+  return {
+    id: String(raw.id),
+    search_profile_id: raw.search_profile_id ? String(raw.search_profile_id) : null,
+    search_profile: searchProfile,
+    status: mapSourcingJobStatus(raw.status),
+    phase: (raw.current_phase as string | null) ?? (raw.phase as string | null) ?? null,
+    plan: (raw.plan as SourcingPlan | null) ?? null,
+    progress: percent,
+    current_domain: (raw.current_website as string | null) ?? (raw.current_domain as string | null) ?? null,
+    current_url: (raw.current_website as string | null)
+      ? `https://${String(raw.current_website)}`
+      : ((raw.current_url as string | null) ?? null),
+    counters: {
+      domains_total: domainsFound,
+      domains_processed: domainsCrawled,
+      pages_crawled: domainsCrawled,
+      results_found: Number(raw.profiles_created ?? 0),
+      results_verified: Number(raw.profiles_verified ?? 0),
+      matches_created: Number(raw.matches_created ?? 0),
+      ...(typeof progressDict === "object" ? {} : {}),
+    },
+    started_at: (raw.started_at as string | null) ?? null,
+    completed_at: (raw.completed_at as string | null) ?? null,
+    error_message: (raw.error_message as string | null) ?? null,
+    created_at: raw.created_at as string | undefined,
+    updated_at: raw.updated_at as string | undefined,
+  };
+}
+
+function fromBackendSourcingEvent(raw: Record<string, unknown>): SourcingEvent {
+  const details = (raw.details && typeof raw.details === "object" ? raw.details : {}) as Record<string, unknown>;
+  return {
+    id: String(raw.id),
+    job_id: String(raw.job_id),
+    event_type: String(raw.phase ?? raw.event_type ?? "update"),
+    phase: (raw.phase as string | null) ?? null,
+    domain: (details.domain as string | null) ?? (raw.domain as string | null) ?? null,
+    url: (details.url as string | null) ?? (raw.url as string | null) ?? null,
+    title: (raw.title as string | null) ?? null,
+    message: (raw.message as string | null) ?? null,
+    data: details,
+    created_at: raw.created_at as string | undefined,
+    updated_at: raw.updated_at as string | undefined,
+  };
+}
+
+function evidenceLines(evidence: unknown): string[] {
+  if (Array.isArray(evidence)) {
+    return evidence.map((item) => String(item)).filter(Boolean);
+  }
+  if (!evidence || typeof evidence !== "object") return [];
+  const obj = evidence as Record<string, unknown>;
+  const lines: string[] = [];
+  const breakdown = obj.score_breakdown;
+  if (breakdown && typeof breakdown === "object") {
+    const total = (breakdown as Record<string, unknown>).total;
+    if (total != null) lines.push(`Match score ${total}`);
+    for (const [key, value] of Object.entries(breakdown as Record<string, unknown>)) {
+      if (key === "total" || key === "weights" || key === "evidence" || value == null) continue;
+      if (typeof value === "number") lines.push(`${key}: ${value}`);
+    }
+  }
+  if (obj.confidence != null) lines.push(`Confidence ${obj.confidence}`);
+  if (obj.timestamp) lines.push(`Captured ${String(obj.timestamp)}`);
+  if (Array.isArray(obj.source_urls)) {
+    for (const url of obj.source_urls.slice(0, 3)) lines.push(String(url));
+  }
+  return lines;
+}
+
+function mapResultAction(action: unknown): SourcingResult["status"] {
+  const value = String(action ?? "none");
+  if (value === "viewed" || value === "shortlisted" || value === "excluded") return value;
+  if (value === "none") return "new";
+  return "new";
+}
+
+function fromBackendSourcingResult(raw: Record<string, unknown>): SourcingResult {
+  const investor = (raw.investor && typeof raw.investor === "object" ? raw.investor : null) as Record<string, unknown> | null;
+  const sourceUrls = Array.isArray(raw.source_urls)
+    ? (raw.source_urls as string[])
+    : Array.isArray(raw.sources)
+      ? (raw.sources as string[])
+      : [];
+  return {
+    id: String(raw.id),
+    job_id: raw.job_id ? String(raw.job_id) : null,
+    investor_id: raw.investor_id ? String(raw.investor_id) : null,
+    investor: investor as SourcingResult["investor"],
+    name: String(
+      raw.name
+        ?? investor?.name
+        ?? raw.investor_name
+        ?? "Unknown investor",
+    ),
+    domain: (raw.domain as string | null) ?? (investor?.domain as string | null) ?? null,
+    website:
+      (raw.website as string | null)
+      ?? (investor?.website as string | null)
+      ?? (sourceUrls[0] ?? null),
+    score: (raw.match_score as number | null) ?? (raw.score as number | null) ?? null,
+    confidence: (raw.confidence as number | null) ?? null,
+    verification: (raw.verification_status as string | null) ?? (raw.verification as string | null) ?? null,
+    reason: (raw.reason as string | null) ?? null,
+    evidence: evidenceLines(raw.evidence),
+    sources: sourceUrls,
+    status: mapResultAction(raw.action ?? raw.status),
+    notes: (raw.notes as string | null) ?? null,
+    metadata: {
+      strengths: Array.isArray(raw.strengths) ? raw.strengths : [],
+      weaknesses: Array.isArray(raw.weaknesses) ? raw.weaknesses : [],
+      missing_information: Array.isArray(raw.missing_information) ? raw.missing_information : [],
+    },
     created_at: raw.created_at as string | undefined,
     updated_at: raw.updated_at as string | undefined,
   };

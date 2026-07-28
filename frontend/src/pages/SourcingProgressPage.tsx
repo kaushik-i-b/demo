@@ -256,13 +256,21 @@ export function SourcingProgressPage() {
                   <div className="rounded-2xl bg-sage/45 p-4">
                     <p className="font-semibold text-forest">Evidence</p>
                     <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-muted-foreground">
-                      {result.evidence.length ? result.evidence.map((item) => <li key={item}>{item}</li>) : <li>No evidence snippets returned.</li>}
+                      {(result.evidence ?? []).length ? (result.evidence ?? []).map((item) => <li key={item}>{item}</li>) : <li>No evidence snippets returned.</li>}
                     </ul>
                   </div>
                   <div className="rounded-2xl bg-white/55 p-4">
                     <p className="font-semibold text-forest">Sources</p>
                     <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-muted-foreground">
-                      {result.sources.length ? result.sources.map((item) => <li key={item}>{item}</li>) : <li>No sources returned.</li>}
+                      {(result.sources ?? []).length ? (result.sources ?? []).map((item) => (
+                        <li key={item}>
+                          {item.startsWith("http") ? (
+                            <a href={item} target="_blank" rel="noreferrer" className="underline decoration-gold/60 underline-offset-2 hover:text-forest">
+                              {item}
+                            </a>
+                          ) : item}
+                        </li>
+                      )) : <li>No sources returned.</li>}
                     </ul>
                   </div>
                 </div>

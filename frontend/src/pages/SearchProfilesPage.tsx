@@ -61,7 +61,7 @@ export function SearchProfilesPage() {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={profile.status === "archived" ? "outline" : "gold"}>{titleize(profile.status ?? "draft")}</Badge>
-                    <Badge variant="sage">{profile.investor_types.length || 0} investor types</Badge>
+                    <Badge variant="sage">{(profile.investor_types ?? []).length || 0} investor types</Badge>
                   </div>
                   <h3 className="mt-3 font-display text-3xl font-bold text-forest">{profile.name}</h3>
                   <p className="mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground">
@@ -74,13 +74,13 @@ export function SearchProfilesPage() {
               </div>
 
               <div className="mt-5 flex flex-wrap gap-2">
-                {profile.stages.slice(0, 4).map((stage) => (
+                {(profile.stages ?? []).slice(0, 4).map((stage) => (
                   <Badge key={stage} variant="sage">{titleize(stage)}</Badge>
                 ))}
-                {profile.sectors.slice(0, 5).map((sector) => (
+                {(profile.sectors ?? []).slice(0, 5).map((sector) => (
                   <Badge key={sector} variant="outline">{sector}</Badge>
                 ))}
-                {profile.geographies.slice(0, 4).map((geo) => (
+                {(profile.geographies ?? []).slice(0, 4).map((geo) => (
                   <Badge key={geo} variant="outline">{geo}</Badge>
                 ))}
               </div>
@@ -88,11 +88,11 @@ export function SearchProfilesPage() {
               <div className="mt-5 grid gap-3 rounded-2xl bg-white/55 p-4 text-sm md:grid-cols-2">
                 <div>
                   <p className="font-semibold text-forest">Keywords</p>
-                  <p className="mt-1 text-muted-foreground">{profile.keywords.length ? profile.keywords.join(", ") : "None specified"}</p>
+                  <p className="mt-1 text-muted-foreground">{(profile.keywords ?? []).length ? profile.keywords.join(", ") : "None specified"}</p>
                 </div>
                 <div>
                   <p className="font-semibold text-forest">Excluded domains</p>
-                  <p className="mt-1 text-muted-foreground">{profile.exclude_domains.length ? profile.exclude_domains.join(", ") : "None specified"}</p>
+                  <p className="mt-1 text-muted-foreground">{(profile.exclude_domains ?? []).length ? profile.exclude_domains.join(", ") : "None specified"}</p>
                 </div>
               </div>
 
