@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.middleware import AuditMiddleware, RateLimitMiddleware, setup_exception_handlers
 from app.api.v1.router import api_router
@@ -31,6 +34,8 @@ OPENAPI_TAGS = [
     {"name": "crawler", "description": "Investor website crawling and extraction"},
 ]
 
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -50,10 +55,15 @@ app = FastAPI(
     openapi_tags=OPENAPI_TAGS,
 )
 
+cors_origins = settings.cors_origin_list
+allow_credentials = True
+if cors_origins == ["*"]:
+    allow_credentials = False
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
-    allow_credentials=True,
+    allow_origins=cors_origins if cors_origins != ["*"] else ["*"],
+    allow_credentials=allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -73,3 +83,17 @@ async def health():
         ollama=ollama_healthy,
         timestamp=datetime.now(timezone.utc),
     )
+
+
+# Serve the Vite SPA when frontend/dist exists (single-URL demo hosting).
+if FRONTEND_DIST.is_dir() and (FRONTEND_DIST / "index.html").exists():
+    assets_dir = FRONTEND_DIST / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+
+    @app.get("/{full_path:path}")
+    async def spa_fallback(full_path: str):
+        candidate = FRONTEND_DIST / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(FRONTEND_DIST / "index.html")
