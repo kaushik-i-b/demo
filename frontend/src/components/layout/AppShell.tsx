@@ -30,6 +30,10 @@ const navItems = [
   { to: "/pipeline", label: "Pipeline", icon: KanbanSquare },
   { to: "/outreach", label: "Outreach", icon: Mail },
   { to: "/recommendations", label: "Recommendations", icon: Sparkles },
+  { to: "/searches", label: "Searches", icon: Search },
+  { to: "/sourcing", label: "Sourcing", icon: Compass },
+  { to: "/gmail", label: "Gmail", icon: Mail },
+  { to: "/smart-replies", label: "Smart Replies", icon: Sparkles },
   { to: "/search", label: "Search", icon: Search },
   { to: "/admin", label: "Admin", icon: Settings },
 ];
