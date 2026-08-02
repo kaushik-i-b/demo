@@ -65,11 +65,40 @@ V2 adds an approval-gated sourcing workflow on top of V1:
 
 See [docs/V2_COPILOT.md](docs/V2_COPILOT.md).
 
+## Deploy with GitHub
+
+This repo includes GitHub Actions + a Render Blueprint for hosting from GitHub.
+
+### 1) Automatic image builds (GHCR)
+
+On every push to `main` or `cursor/**`, [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) builds the all-in-one Docker image and pushes it to:
+
+`ghcr.io/<owner>/<repo>:<branch>`
+
+Manual run: **Actions → Deploy → Run workflow**.
+
+### 2) Live hosting on Render (recommended)
+
+1. Open [Render Blueprints](https://dashboard.render.com/blueprints) and connect the GitHub repo `kaushik-i-b/demo`.
+2. Render reads [`render.yaml`](render.yaml) and deploys the free web service from the root [`Dockerfile`](Dockerfile).
+3. After the service is live, copy its **Deploy Hook** URL into the GitHub repo secret `RENDER_DEPLOY_HOOK` so future pushes redeploy automatically.
+
+Demo login after boot: `demo@fundraise.ai` / `DemoPass123!`
+
+> Hugging Face Docker Spaces require PRO. The free static Space portal can still link to your Render URL.
+
 ## Quick Start (Docker)
 
 ```bash
 cp .env.example .env
 docker compose up --build
+```
+
+All-in-one image (API + SPA + Postgres + Redis):
+
+```bash
+docker build -t fundraise-ai .
+docker run --rm -p 8000:8000 -e PORT=8000 -e SECRET_KEY=change-me-in-production-please fundraise-ai
 ```
 
 Services:
