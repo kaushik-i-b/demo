@@ -113,31 +113,47 @@ if use_embedded_postgres; then
     log "initializing postgres data directory"
     find "${PGDATA}" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
     su -s /bin/sh postgres -c "initdb -D '${PGDATA}' --encoding=UTF8 --locale=C.UTF-8 --auth-local=trust --auth-host=scram-sha-256"
-    # Tiny footprint for Render free (512MB) + small /dev/shm.
-    {
-      printf '\n# fundraise-ai low-memory profile\n'
-      printf 'listen_addresses = '\''127.0.0.1'\''\n'
-      printf 'port = %s\n' "${POSTGRES_PORT}"
-      printf 'shared_buffers = 16MB\n'
-      printf 'work_mem = 1MB\n'
-      printf 'maintenance_work_mem = 16MB\n'
-      printf 'effective_cache_size = 64MB\n'
-      printf 'max_connections = 20\n'
-      printf 'dynamic_shared_memory_type = mmap\n'
-      printf 'min_wal_size = 16MB\n'
-      printf 'max_wal_size = 64MB\n'
-      printf 'wal_level = minimal\n'
-      printf 'max_wal_senders = 0\n'
-      printf 'fsync = off\n'
-      printf 'synchronous_commit = off\n'
-      printf 'full_page_writes = off\n'
-    } >> "${PGDATA}/postgresql.conf"
-    chown postgres:postgres "${PGDATA}/postgresql.conf" || true
   fi
+
+  # Apply low-memory profile on every boot (idempotent) so bad prior settings are repaired.
+  # min_wal_size must be >= 2 * wal_segment_size (default segment is 16MB → min 32MB).
+  python - <<'PY'
+from pathlib import Path
+conf = Path(__import__("os").environ["PGDATA"]) / "postgresql.conf"
+text = conf.read_text() if conf.exists() else ""
+marker = "# fundraise-ai low-memory profile"
+body = f"""
+{marker}
+listen_addresses = '127.0.0.1'
+port = {__import__("os").environ.get("POSTGRES_PORT", "5432")}
+shared_buffers = 16MB
+work_mem = 1MB
+maintenance_work_mem = 16MB
+effective_cache_size = 64MB
+max_connections = 20
+dynamic_shared_memory_type = mmap
+min_wal_size = 32MB
+max_wal_size = 128MB
+wal_level = minimal
+max_wal_senders = 0
+fsync = off
+synchronous_commit = off
+full_page_writes = off
+"""
+if marker in text:
+    pre, _sep, _rest = text.partition(marker)
+    # Drop any previous profile tail.
+    text = pre.rstrip() + "\n" + body.lstrip()
+else:
+    text = text.rstrip() + "\n" + body
+conf.write_text(text)
+print(f"wrote {conf}")
+PY
+  chown postgres:postgres "${PGDATA}/postgresql.conf" || true
 
   su -s /bin/sh postgres -c "touch '${PG_LOG}' && chmod 600 '${PG_LOG}'"
   log "starting postgres"
-  if ! su -s /bin/sh postgres -c "pg_ctl -D '${PGDATA}' -l '${PG_LOG}' -o '-c listen_addresses=127.0.0.1 -p ${POSTGRES_PORT}' start"; then
+  if ! su -s /bin/sh postgres -c "pg_ctl -D '${PGDATA}' -l '${PG_LOG}' -o '-c listen_addresses=127.0.0.1 -p ${POSTGRES_PORT} -c min_wal_size=32MB -c max_wal_size=128MB' start"; then
     log "postgres failed to start; log follows:"
     tail -n 80 "${PG_LOG}" 2>/dev/null || true
     exit 1
