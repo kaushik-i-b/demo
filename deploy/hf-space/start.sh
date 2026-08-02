@@ -60,9 +60,10 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 mkdir -p "${PGDATA}" /data/redis "${UPLOAD_DIR}" /var/run/postgresql
-chown -R postgres:postgres "${PGDATA}" /var/run/postgresql
+# Ensure parent data dir is writable for postgres logs and runtime files.
+chown -R postgres:postgres /data/postgres /data/redis /var/run/postgresql || true
 chmod 700 "${PGDATA}"
-chmod 775 /var/run/postgresql
+chmod 775 /var/run/postgresql /data || true
 
 if [[ ! -s "${PGDATA}/PG_VERSION" ]]; then
   log "initializing postgres data directory at ${PGDATA}"
@@ -77,7 +78,10 @@ if [[ ! -s "${PGDATA}/PG_VERSION" ]]; then
 fi
 
 log "starting postgres"
-su -s /bin/sh postgres -c "pg_ctl -D '${PGDATA}' -l '/data/postgres.log' -o '-c listen_addresses=127.0.0.1 -p ${POSTGRES_PORT}' start"
+POSTGRES_LOG="${PGDATA}/postgres.log"
+touch "${POSTGRES_LOG}"
+chown postgres:postgres "${POSTGRES_LOG}" || true
+su -s /bin/sh postgres -c "pg_ctl -D '${PGDATA}' -l '${POSTGRES_LOG}' -o '-c listen_addresses=127.0.0.1 -p ${POSTGRES_PORT}' start"
 POSTGRES_STARTED=1
 
 for attempt in $(seq 1 60); do
