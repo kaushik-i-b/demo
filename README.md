@@ -79,18 +79,24 @@ Manual run: **Actions → Deploy → Run workflow**.
 
 ### 2) Frontend on GitHub Pages
 
-[`.github/workflows/pages.yml`](.github/workflows/pages.yml) builds the React SPA and deploys it to GitHub Pages at:
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) builds the React SPA and publishes it to the `gh-pages` branch.
 
-`https://<owner>.github.io/<repo>/`
+**Site URL (after Pages is enabled):**  
+`https://kaushik-i-b.github.io/demo/`
+
+**One-time enable (repo admin):**
+
+1. Make the repo **public** (or use GitHub Pro for private Pages).
+2. Open **Settings → Pages**.
+3. Set **Source** to **Deploy from a branch**, branch `gh-pages` / `/ (root)`  
+   — or **GitHub Actions** if you prefer the Actions deployer.
+4. Save, then open `https://kaushik-i-b.github.io/demo/`.
 
 The SPA calls the backend API URL from (in order):
 
 1. `workflow_dispatch` input `api_url`
 2. repository variable `VITE_API_URL`
 3. [`deploy/github-pages-api-url.txt`](deploy/github-pages-api-url.txt)
-
-In the repo: **Settings → Pages → Source: GitHub Actions**.  
-Private repos need GitHub Pro (or make the repo public) for Pages to be served.
 
 Demo login: `demo@fundraise.ai` / `DemoPass123!`
 

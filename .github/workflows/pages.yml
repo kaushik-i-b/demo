@@ -5,6 +5,7 @@ on:
     branches: [main, "cursor/**"]
     paths:
       - "frontend/**"
+      - "deploy/github-pages-api-url.txt"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
     inputs:
@@ -14,19 +15,18 @@ on:
         type: string
         default: ""
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build SPA for Pages
+  build-and-publish:
+    name: Build & publish gh-pages
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
 
@@ -50,13 +50,10 @@ jobs:
             URL="$VAR_API_URL"
           elif [ -f deploy/github-pages-api-url.txt ]; then
             URL="$(tr -d '[:space:]' < deploy/github-pages-api-url.txt)"
-          elif [ -f DEMO_URL.txt ]; then
-            URL="$(tr -d '[:space:]' < DEMO_URL.txt)/api/v1"
           else
             echo "No API URL provided. Set vars.VITE_API_URL, pass workflow_dispatch api_url, or update deploy/github-pages-api-url.txt." >&2
             exit 1
           fi
-          # Normalize trailing slash
           URL="${URL%/}"
           case "$URL" in
             */api/v1) ;;
@@ -73,21 +70,35 @@ jobs:
         run: |
           npm ci
           npm run build
-          # SPA deep-link fallback for GitHub Pages
           cp dist/index.html dist/404.html
+          touch dist/.nojekyll
+
+      - name: Publish to gh-pages branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./frontend/dist
+          publish_branch: gh-pages
+          force_orphan: true
+          enable_jekyll: false
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist
 
-  deploy:
-    name: Deploy to GitHub Pages
-    needs: build
+  deploy-pages:
+    name: Deploy via GitHub Pages (Actions)
+    needs: build-and-publish
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    continue-on-error: true
     steps:
       - name: Deploy
         id: deployment
