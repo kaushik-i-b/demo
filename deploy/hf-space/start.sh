@@ -22,16 +22,41 @@ export REDIS_URL="${REDIS_URL:-redis://127.0.0.1:6379/0}"
 export CORS_ORIGINS="${CORS_ORIGINS:-*}"
 export FRONTEND_DIST="${FRONTEND_DIST:-/app/frontend/dist}"
 export OLLAMA_TIMEOUT="${OLLAMA_TIMEOUT:-5}"
-# PGDATA / UPLOAD_DIR are resolved after we know which data root is writable.
 
 DEFAULT_DATABASE_URL="postgresql+asyncpg://fundraise:fundraise_secret@127.0.0.1:5432/fundraise_ai"
 DEFAULT_DATABASE_URL_SYNC="postgresql://fundraise:fundraise_secret@127.0.0.1:5432/fundraise_ai"
-if [[ -z "${DATABASE_URL:-}" || "${DATABASE_URL}" == "${DEFAULT_DATABASE_URL}" ]]; then
-  export DATABASE_URL="postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}"
-fi
-if [[ -z "${DATABASE_URL_SYNC:-}" || "${DATABASE_URL_SYNC}" == "${DEFAULT_DATABASE_URL_SYNC}" ]]; then
-  export DATABASE_URL_SYNC="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}"
-fi
+
+normalize_database_urls() {
+  # Render / Heroku often provide postgres://… — normalize to sync + async SQLAlchemy URLs.
+  local raw="${DATABASE_URL:-}"
+  if [[ -z "${raw}" || "${raw}" == "${DEFAULT_DATABASE_URL}" ]]; then
+    export DATABASE_URL="postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}"
+    export DATABASE_URL_SYNC="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}"
+    return
+  fi
+  raw="${raw/#postgres:\/\//postgresql:\/\/}"
+  raw="${raw/#postgresql+asyncpg:\/\//postgresql:\/\/}"
+  export DATABASE_URL_SYNC="${DATABASE_URL_SYNC:-$raw}"
+  export DATABASE_URL_SYNC="${DATABASE_URL_SYNC/#postgres:\/\//postgresql:\/\/}"
+  export DATABASE_URL_SYNC="${DATABASE_URL_SYNC/#postgresql+asyncpg:\/\//postgresql:\/\/}"
+  export DATABASE_URL="postgresql+asyncpg://${DATABASE_URL_SYNC#postgresql://}"
+}
+
+normalize_database_urls
+
+use_embedded_postgres() {
+  case "${DATABASE_URL_SYNC}" in
+    *://*@127.0.0.1:*|*://*@localhost:*|*://127.0.0.1:*|*://localhost:*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+use_embedded_redis() {
+  case "${REDIS_URL}" in
+    redis://127.0.0.1:*|redis://localhost:*|redis://127.0.0.1/*|redis://localhost/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
 
 POSTGRES_STARTED=0
 REDIS_STARTED=0
@@ -58,8 +83,7 @@ cleanup() {
 
 trap cleanup EXIT INT TERM
 
-# Prefer /data when writable (persistent disk); otherwise fall back to /tmp for PaaS hosts
-# that mount /data read-only or with root-only permissions.
+# Prefer /data when writable; otherwise /tmp (Render ephemeral disks / odd mounts).
 DATA_ROOT="/data"
 if ! mkdir -p "${DATA_ROOT}" 2>/dev/null || ! touch "${DATA_ROOT}/.writable" 2>/dev/null; then
   DATA_ROOT="/tmp/fundraise-data"
@@ -67,7 +91,6 @@ if ! mkdir -p "${DATA_ROOT}" 2>/dev/null || ! touch "${DATA_ROOT}/.writable" 2>/
 fi
 rm -f "${DATA_ROOT}/.writable" 2>/dev/null || true
 
-# Force data paths under the writable root (ignore baked-in /data defaults when unusable).
 if [[ -z "${PGDATA:-}" || ( "${PGDATA}" == /data/* && "${DATA_ROOT}" != "/data" ) ]]; then
   export PGDATA="${DATA_ROOT}/postgres"
 fi
@@ -76,56 +99,71 @@ if [[ -z "${UPLOAD_DIR:-}" || ( "${UPLOAD_DIR}" == /data/* && "${DATA_ROOT}" != 
 fi
 REDIS_DIR="${DATA_ROOT}/redis"
 PG_LOG="${PGDATA}/pgstartup.log"
-log "using PGDATA=${PGDATA} UPLOAD_DIR=${UPLOAD_DIR} REDIS_DIR=${REDIS_DIR}"
+mkdir -p "${UPLOAD_DIR}" "${REDIS_DIR}" /tmp
+chmod -R a+rwX "${UPLOAD_DIR}" "${REDIS_DIR}" 2>/dev/null || true
 
-mkdir -p "${PGDATA}" "${REDIS_DIR}" "${UPLOAD_DIR}" /var/run/postgresql /tmp
-# Ensure the postgres OS user can write PGDATA and its startup log (must live inside PGDATA).
-chown -R postgres:postgres "${PGDATA}" /var/run/postgresql || true
-chmod 700 "${PGDATA}" || true
-chmod 775 /var/run/postgresql || true
-chmod -R a+rwX "${REDIS_DIR}" "${UPLOAD_DIR}" || true
+if use_embedded_postgres; then
+  log "using embedded Postgres at ${PGDATA}"
+  mkdir -p "${PGDATA}" /var/run/postgresql
+  chown -R postgres:postgres "${PGDATA}" /var/run/postgresql || true
+  chmod 700 "${PGDATA}" || true
+  chmod 775 /var/run/postgresql || true
 
-if [[ ! -s "${PGDATA}/PG_VERSION" ]]; then
-  log "initializing postgres data directory at ${PGDATA}"
-  # Clear only contents; keep directory ownership.
-  find "${PGDATA}" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-  su -s /bin/sh postgres -c "initdb -D '${PGDATA}' --encoding=UTF8 --locale=C.UTF-8 --auth-local=trust --auth-host=scram-sha-256"
-  {
-    printf "\nlisten_addresses = '127.0.0.1'\n"
-    printf "port = %s\n" "${POSTGRES_PORT}"
-    printf "shared_buffers = 128MB\n"
-    printf "max_connections = 50\n"
-  } >> "${PGDATA}/postgresql.conf"
-  chown postgres:postgres "${PGDATA}/postgresql.conf" || true
-fi
-
-# Pre-create log file as postgres so pg_ctl never tries to create under a non-writable parent.
-su -s /bin/sh postgres -c "touch '${PG_LOG}' && chmod 600 '${PG_LOG}'"
-
-log "starting postgres"
-su -s /bin/sh postgres -c "pg_ctl -D '${PGDATA}' -l '${PG_LOG}' -o '-c listen_addresses=127.0.0.1 -p ${POSTGRES_PORT}' start"
-POSTGRES_STARTED=1
-
-for attempt in $(seq 1 60); do
-  if pg_isready -h 127.0.0.1 -p "${POSTGRES_PORT}" -U postgres >/dev/null 2>&1; then
-    break
+  if [[ ! -s "${PGDATA}/PG_VERSION" ]]; then
+    log "initializing postgres data directory"
+    find "${PGDATA}" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+    su -s /bin/sh postgres -c "initdb -D '${PGDATA}' --encoding=UTF8 --locale=C.UTF-8 --auth-local=trust --auth-host=scram-sha-256"
+    # Tiny footprint for Render free (512MB) + small /dev/shm.
+    {
+      printf '\n# fundraise-ai low-memory profile\n'
+      printf 'listen_addresses = '\''127.0.0.1'\''\n'
+      printf 'port = %s\n' "${POSTGRES_PORT}"
+      printf 'shared_buffers = 16MB\n'
+      printf 'work_mem = 1MB\n'
+      printf 'maintenance_work_mem = 16MB\n'
+      printf 'effective_cache_size = 64MB\n'
+      printf 'max_connections = 20\n'
+      printf 'dynamic_shared_memory_type = mmap\n'
+      printf 'min_wal_size = 16MB\n'
+      printf 'max_wal_size = 64MB\n'
+      printf 'wal_level = minimal\n'
+      printf 'max_wal_senders = 0\n'
+      printf 'fsync = off\n'
+      printf 'synchronous_commit = off\n'
+      printf 'full_page_writes = off\n'
+    } >> "${PGDATA}/postgresql.conf"
+    chown postgres:postgres "${PGDATA}/postgresql.conf" || true
   fi
-  if [[ "${attempt}" == "60" ]]; then
-    log "postgres did not become ready; last log lines:"
-    tail -n 50 "${PG_LOG}" 2>/dev/null || true
+
+  su -s /bin/sh postgres -c "touch '${PG_LOG}' && chmod 600 '${PG_LOG}'"
+  log "starting postgres"
+  if ! su -s /bin/sh postgres -c "pg_ctl -D '${PGDATA}' -l '${PG_LOG}' -o '-c listen_addresses=127.0.0.1 -p ${POSTGRES_PORT}' start"; then
+    log "postgres failed to start; log follows:"
+    tail -n 80 "${PG_LOG}" 2>/dev/null || true
     exit 1
   fi
-  sleep 1
-done
+  POSTGRES_STARTED=1
 
-APP_USER_SQL="$(sql_literal "${POSTGRES_USER}")"
-APP_PASSWORD_SQL="$(sql_literal "${POSTGRES_PASSWORD}")"
-APP_DB_SQL="$(sql_literal "${POSTGRES_DB}")"
-APP_USER_IDENT="$(sql_identifier "${POSTGRES_USER}")"
-APP_DB_IDENT="$(sql_identifier "${POSTGRES_DB}")"
+  for attempt in $(seq 1 60); do
+    if pg_isready -h 127.0.0.1 -p "${POSTGRES_PORT}" -U postgres >/dev/null 2>&1; then
+      break
+    fi
+    if [[ "${attempt}" == "60" ]]; then
+      log "postgres did not become ready; log follows:"
+      tail -n 80 "${PG_LOG}" 2>/dev/null || true
+      exit 1
+    fi
+    sleep 1
+  done
 
-log "ensuring postgres role and database"
-su -s /bin/sh postgres -c "psql --username postgres --dbname postgres --set ON_ERROR_STOP=1" <<SQL
+  APP_USER_SQL="$(sql_literal "${POSTGRES_USER}")"
+  APP_PASSWORD_SQL="$(sql_literal "${POSTGRES_PASSWORD}")"
+  APP_DB_SQL="$(sql_literal "${POSTGRES_DB}")"
+  APP_USER_IDENT="$(sql_identifier "${POSTGRES_USER}")"
+  APP_DB_IDENT="$(sql_identifier "${POSTGRES_DB}")"
+
+  log "ensuring postgres role and database"
+  su -s /bin/sh postgres -c "psql --username postgres --dbname postgres --set ON_ERROR_STOP=1" <<SQL
 DO \$\$
 DECLARE
   app_user text := '${APP_USER_SQL}';
@@ -140,38 +178,55 @@ END;
 \$\$;
 SQL
 
-DB_EXISTS="$(su -s /bin/sh postgres -c "psql --username postgres --dbname postgres --tuples-only --no-align --command \"SELECT 1 FROM pg_database WHERE datname = '${APP_DB_SQL}'\"")"
-if [[ "${DB_EXISTS}" != "1" ]]; then
-  su -s /bin/sh postgres -c "psql --username postgres --dbname postgres --set ON_ERROR_STOP=1 --command 'CREATE DATABASE \"${APP_DB_IDENT}\" OWNER \"${APP_USER_IDENT}\"'"
+  DB_EXISTS="$(su -s /bin/sh postgres -c "psql --username postgres --dbname postgres --tuples-only --no-align --command \"SELECT 1 FROM pg_database WHERE datname = '${APP_DB_SQL}'\"")"
+  if [[ "${DB_EXISTS}" != "1" ]]; then
+    su -s /bin/sh postgres -c "psql --username postgres --dbname postgres --set ON_ERROR_STOP=1 --command 'CREATE DATABASE \"${APP_DB_IDENT}\" OWNER \"${APP_USER_IDENT}\"'"
+  fi
+
+  log "ensuring pgvector extension"
+  su -s /bin/sh postgres -c "psql --username postgres --dbname '${POSTGRES_DB}' --set ON_ERROR_STOP=1 --command 'CREATE EXTENSION IF NOT EXISTS vector'" \
+    || log "pgvector extension unavailable; continuing"
+else
+  log "using external DATABASE_URL (skipping embedded Postgres)"
 fi
 
-log "ensuring pgvector extension"
-su -s /bin/sh postgres -c "psql --username postgres --dbname '${POSTGRES_DB}' --set ON_ERROR_STOP=1 --command 'CREATE EXTENSION IF NOT EXISTS vector'"
-
-log "starting redis"
-redis-server \
-  --daemonize yes \
-  --bind 127.0.0.1 \
-  --port 6379 \
-  --dir "${REDIS_DIR}" \
-  --appendonly yes \
-  --protected-mode yes \
-  --logfile "${REDIS_DIR}/redis.log"
-REDIS_STARTED=1
-
-for attempt in $(seq 1 30); do
-  if redis-cli -h 127.0.0.1 -p 6379 ping >/dev/null 2>&1; then
-    break
-  fi
-  if [[ "${attempt}" == "30" ]]; then
-    log "redis did not become ready"
-    exit 1
-  fi
-  sleep 1
-done
+if use_embedded_redis; then
+  log "starting embedded redis in ${REDIS_DIR}"
+  redis-server \
+    --daemonize yes \
+    --bind 127.0.0.1 \
+    --port 6379 \
+    --dir "${REDIS_DIR}" \
+    --save "" \
+    --appendonly no \
+    --protected-mode yes \
+    --logfile "${REDIS_DIR}/redis.log" \
+    --maxmemory 32mb \
+    --maxmemory-policy allkeys-lru
+  REDIS_STARTED=1
+  for attempt in $(seq 1 30); do
+    if redis-cli -h 127.0.0.1 -p 6379 ping >/dev/null 2>&1; then
+      break
+    fi
+    if [[ "${attempt}" == "30" ]]; then
+      log "redis did not become ready"
+      exit 1
+    fi
+    sleep 1
+  done
+else
+  log "using external REDIS_URL (skipping embedded Redis)"
+fi
 
 cd /app/backend
-log "running alembic migrations"
+log "DATABASE_URL host check + alembic migrations"
+python - <<'PY'
+import os
+from urllib.parse import urlparse
+u = os.environ.get("DATABASE_URL_SYNC") or os.environ.get("DATABASE_URL") or ""
+print("db=", urlparse(u)._replace(password="***").geturl() if u else "(empty)")
+PY
+
 alembic upgrade head
 
 if [[ "${SEED_DEMO_USER:-true}" == "true" ]]; then
@@ -206,7 +261,7 @@ asyncio.run(main())
 PY
 fi
 
-PORT="${PORT:-7860}"
+PORT="${PORT:-8000}"
 log "starting FundRaise AI on 0.0.0.0:${PORT}"
 uvicorn app.main:app --host 0.0.0.0 --port "${PORT}" --proxy-headers &
 APP_PID=$!

@@ -1,8 +1,8 @@
-# Render Blueprint — deploy from GitHub:
+# Render Blueprint — connect this GitHub repo at:
 # https://dashboard.render.com/blueprints
 #
-# Connect the kaushik-i-b/demo repo, then apply this blueprint.
-# Free web service runs the all-in-one Docker image (API + SPA + Postgres + Redis).
+# Free web service runs the all-in-one Docker image.
+# Postgres/Redis run inside the container with a tiny memory profile.
 
 services:
   - type: web
@@ -12,11 +12,11 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
+    # Give Postgres init + migrations time on free tier cold starts.
+    numInstances: 1
     envVars:
       - key: APP_ENV
         value: production
-      - key: PORT
-        value: 8000
       - key: CORS_ORIGINS
         value: "*"
       - key: GMAIL_DEMO_MODE
@@ -25,5 +25,12 @@ services:
         value: "true"
       - key: OLLAMA_TIMEOUT
         value: "5"
+      - key: POSTGRES_HOST
+        value: "127.0.0.1"
+      - key: POSTGRES_PORT
+        value: "5432"
+      - key: REDIS_URL
+        value: redis://127.0.0.1:6379/0
       - key: SECRET_KEY
         generateValue: true
+      # Do NOT hardcode PORT — Render injects the correct port.
