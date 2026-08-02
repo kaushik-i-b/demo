@@ -77,13 +77,28 @@ On every push to `main` or `cursor/**`, [`.github/workflows/deploy.yml`](.github
 
 Manual run: **Actions → Deploy → Run workflow**.
 
-### 2) Live hosting on Render (recommended)
+### 2) Frontend on GitHub Pages
+
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) builds the React SPA and deploys it to GitHub Pages at:
+
+`https://<owner>.github.io/<repo>/`
+
+The SPA calls the backend API URL from (in order):
+
+1. `workflow_dispatch` input `api_url`
+2. repository variable `VITE_API_URL`
+3. [`deploy/github-pages-api-url.txt`](deploy/github-pages-api-url.txt)
+
+In the repo: **Settings → Pages → Source: GitHub Actions**.  
+Private repos need GitHub Pro (or make the repo public) for Pages to be served.
+
+Demo login: `demo@fundraise.ai` / `DemoPass123!`
+
+### 3) Live hosting on Render (recommended for full stack)
 
 1. Open [Render Blueprints](https://dashboard.render.com/blueprints) and connect the GitHub repo `kaushik-i-b/demo`.
 2. Render reads [`render.yaml`](render.yaml) and deploys the free web service from the root [`Dockerfile`](Dockerfile).
 3. After the service is live, copy its **Deploy Hook** URL into the GitHub repo secret `RENDER_DEPLOY_HOOK` so future pushes redeploy automatically.
-
-Demo login after boot: `demo@fundraise.ai` / `DemoPass123!`
 
 > Hugging Face Docker Spaces require PRO. The free static Space portal can still link to your Render URL.
 
