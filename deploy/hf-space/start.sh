@@ -238,9 +238,21 @@ cd /app/backend
 log "DATABASE_URL host check + alembic migrations"
 python - <<'PY'
 import os
+import re
 from urllib.parse import urlparse
+
 u = os.environ.get("DATABASE_URL_SYNC") or os.environ.get("DATABASE_URL") or ""
-print("db=", urlparse(u)._replace(password="***").geturl() if u else "(empty)")
+if not u:
+    print("db=(empty)")
+else:
+    parsed = urlparse(u)
+    host = parsed.hostname or "?"
+    port = parsed.port or "?"
+    db = (parsed.path or "/").lstrip("/") or "?"
+    # Redact credentials without using ParseResult._replace(password=...), which is invalid.
+    safe = re.sub(r"://([^:/@]+):([^@]+)@", "://***:***@", u)
+    print(f"db_host={host}:{port}/{db}")
+    print(f"db_url={safe}")
 PY
 
 alembic upgrade head
