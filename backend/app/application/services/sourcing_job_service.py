@@ -29,7 +29,6 @@ from app.infrastructure.database.models import (
     SourcingJobEvent,
     SourcingJobStatus,
     SourcingResult,
-    SourcingResultAction,
     Startup,
     User,
     UserRole,
