@@ -1,0 +1,29 @@
+# Render Blueprint — deploy from GitHub:
+# https://dashboard.render.com/blueprints
+#
+# Connect the kaushik-i-b/demo repo, then apply this blueprint.
+# Free web service runs the all-in-one Docker image (API + SPA + Postgres + Redis).
+
+services:
+  - type: web
+    name: fundraise-ai
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PORT
+        value: 8000
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: GMAIL_DEMO_MODE
+        value: "true"
+      - key: SEED_DEMO_USER
+        value: "true"
+      - key: OLLAMA_TIMEOUT
+        value: "5"
+      - key: SECRET_KEY
+        generateValue: true

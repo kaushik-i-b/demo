@@ -147,7 +147,40 @@ cd /app/backend
 log "running alembic migrations"
 alembic upgrade head
 
-log "starting FundRaise AI on 0.0.0.0:7860"
-uvicorn app.main:app --host 0.0.0.0 --port 7860 --proxy-headers &
+if [[ "${SEED_DEMO_USER:-true}" == "true" ]]; then
+  log "ensuring demo user exists"
+  python - <<'PY' || log "demo user seed skipped"
+import asyncio
+from sqlalchemy import select
+from app.core.security import hash_password
+from app.infrastructure.database.models import User, UserRole
+from app.infrastructure.database.session import AsyncSessionLocal
+
+async def main() -> None:
+    async with AsyncSessionLocal() as session:
+        email = "demo@fundraise.ai"
+        existing = (await session.execute(select(User).where(User.email == email))).scalars().first()
+        if existing is None:
+            session.add(
+                User(
+                    email=email,
+                    full_name="Demo Founder",
+                    hashed_password=hash_password("DemoPass123!"),
+                    role=UserRole.FOUNDER,
+                    is_active=True,
+                )
+            )
+            await session.commit()
+            print("created demo user")
+        else:
+            print("demo user already present")
+
+asyncio.run(main())
+PY
+fi
+
+PORT="${PORT:-7860}"
+log "starting FundRaise AI on 0.0.0.0:${PORT}"
+uvicorn app.main:app --host 0.0.0.0 --port "${PORT}" --proxy-headers &
 APP_PID=$!
 wait "${APP_PID}"

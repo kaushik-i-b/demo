@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 
 from app.application.services.matching_service import MatchingService, WEIGHTS
-from app.infrastructure.database.models import Investor, InvestorType, Startup, StartupStage
+from app.infrastructure.database.models import Investor, InvestorType, StartupStage
 
 
 @pytest.fixture
