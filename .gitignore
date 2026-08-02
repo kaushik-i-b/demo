@@ -49,6 +49,10 @@ data/
 *.log
 logs/
 
+# Ephemeral demo tunnel metadata
+DEMO_URL.txt
+DEMO_META.txt
+
 # Docker
 docker-data/
 
