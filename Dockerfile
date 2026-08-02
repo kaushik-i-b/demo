@@ -77,8 +77,9 @@ COPY deploy/hf-space/start.sh /usr/local/bin/fundraise-space-start
 
 RUN set -eux; \
     chmod +x /usr/local/bin/fundraise-space-start; \
-    mkdir -p /data/postgres /data/redis /data/uploads /var/run/postgresql; \
-    chown -R postgres:postgres /data/postgres /var/run/postgresql
+    mkdir -p /data/postgres /data/redis /data/uploads /var/run/postgresql /tmp/fundraise-data; \
+    chown -R postgres:postgres /data /data/postgres /var/run/postgresql /tmp/fundraise-data; \
+    chmod 777 /data /tmp/fundraise-data
 
 VOLUME ["/data"]
 

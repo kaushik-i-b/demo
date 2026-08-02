@@ -13,7 +13,6 @@ sql_identifier() {
   python -c 'import sys; print(sys.argv[1].replace("\"", "\"\""))' "$1"
 }
 
-export PGDATA="${PGDATA:-/data/postgres}"
 export POSTGRES_USER="${POSTGRES_USER:-fundraise}"
 export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-fundraise_secret}"
 export POSTGRES_DB="${POSTGRES_DB:-fundraise_ai}"
@@ -21,9 +20,9 @@ export POSTGRES_HOST="${POSTGRES_HOST:-127.0.0.1}"
 export POSTGRES_PORT="${POSTGRES_PORT:-5432}"
 export REDIS_URL="${REDIS_URL:-redis://127.0.0.1:6379/0}"
 export CORS_ORIGINS="${CORS_ORIGINS:-*}"
-export UPLOAD_DIR="${UPLOAD_DIR:-/data/uploads}"
 export FRONTEND_DIST="${FRONTEND_DIST:-/app/frontend/dist}"
 export OLLAMA_TIMEOUT="${OLLAMA_TIMEOUT:-5}"
+# PGDATA / UPLOAD_DIR are resolved after we know which data root is writable.
 
 DEFAULT_DATABASE_URL="postgresql+asyncpg://fundraise:fundraise_secret@127.0.0.1:5432/fundraise_ai"
 DEFAULT_DATABASE_URL_SYNC="postgresql://fundraise:fundraise_secret@127.0.0.1:5432/fundraise_ai"
@@ -59,14 +58,37 @@ cleanup() {
 
 trap cleanup EXIT INT TERM
 
-mkdir -p "${PGDATA}" /data/redis "${UPLOAD_DIR}" /var/run/postgresql
-chown -R postgres:postgres "${PGDATA}" /var/run/postgresql
-chmod 700 "${PGDATA}"
-chmod 775 /var/run/postgresql
+# Prefer /data when writable (persistent disk); otherwise fall back to /tmp for PaaS hosts
+# that mount /data read-only or with root-only permissions.
+DATA_ROOT="/data"
+if ! mkdir -p "${DATA_ROOT}" 2>/dev/null || ! touch "${DATA_ROOT}/.writable" 2>/dev/null; then
+  DATA_ROOT="/tmp/fundraise-data"
+  log "/data is not writable; using ${DATA_ROOT}"
+fi
+rm -f "${DATA_ROOT}/.writable" 2>/dev/null || true
+
+# Force data paths under the writable root (ignore baked-in /data defaults when unusable).
+if [[ -z "${PGDATA:-}" || ( "${PGDATA}" == /data/* && "${DATA_ROOT}" != "/data" ) ]]; then
+  export PGDATA="${DATA_ROOT}/postgres"
+fi
+if [[ -z "${UPLOAD_DIR:-}" || ( "${UPLOAD_DIR}" == /data/* && "${DATA_ROOT}" != "/data" ) ]]; then
+  export UPLOAD_DIR="${DATA_ROOT}/uploads"
+fi
+REDIS_DIR="${DATA_ROOT}/redis"
+PG_LOG="${PGDATA}/pgstartup.log"
+log "using PGDATA=${PGDATA} UPLOAD_DIR=${UPLOAD_DIR} REDIS_DIR=${REDIS_DIR}"
+
+mkdir -p "${PGDATA}" "${REDIS_DIR}" "${UPLOAD_DIR}" /var/run/postgresql /tmp
+# Ensure the postgres OS user can write PGDATA and its startup log (must live inside PGDATA).
+chown -R postgres:postgres "${PGDATA}" /var/run/postgresql || true
+chmod 700 "${PGDATA}" || true
+chmod 775 /var/run/postgresql || true
+chmod -R a+rwX "${REDIS_DIR}" "${UPLOAD_DIR}" || true
 
 if [[ ! -s "${PGDATA}/PG_VERSION" ]]; then
   log "initializing postgres data directory at ${PGDATA}"
-  rm -rf "${PGDATA:?}/"*
+  # Clear only contents; keep directory ownership.
+  find "${PGDATA}" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
   su -s /bin/sh postgres -c "initdb -D '${PGDATA}' --encoding=UTF8 --locale=C.UTF-8 --auth-local=trust --auth-host=scram-sha-256"
   {
     printf "\nlisten_addresses = '127.0.0.1'\n"
@@ -74,10 +96,14 @@ if [[ ! -s "${PGDATA}/PG_VERSION" ]]; then
     printf "shared_buffers = 128MB\n"
     printf "max_connections = 50\n"
   } >> "${PGDATA}/postgresql.conf"
+  chown postgres:postgres "${PGDATA}/postgresql.conf" || true
 fi
 
+# Pre-create log file as postgres so pg_ctl never tries to create under a non-writable parent.
+su -s /bin/sh postgres -c "touch '${PG_LOG}' && chmod 600 '${PG_LOG}'"
+
 log "starting postgres"
-su -s /bin/sh postgres -c "pg_ctl -D '${PGDATA}' -l '/data/postgres.log' -o '-c listen_addresses=127.0.0.1 -p ${POSTGRES_PORT}' start"
+su -s /bin/sh postgres -c "pg_ctl -D '${PGDATA}' -l '${PG_LOG}' -o '-c listen_addresses=127.0.0.1 -p ${POSTGRES_PORT}' start"
 POSTGRES_STARTED=1
 
 for attempt in $(seq 1 60); do
@@ -85,7 +111,8 @@ for attempt in $(seq 1 60); do
     break
   fi
   if [[ "${attempt}" == "60" ]]; then
-    log "postgres did not become ready"
+    log "postgres did not become ready; last log lines:"
+    tail -n 50 "${PG_LOG}" 2>/dev/null || true
     exit 1
   fi
   sleep 1
@@ -126,10 +153,10 @@ redis-server \
   --daemonize yes \
   --bind 127.0.0.1 \
   --port 6379 \
-  --dir /data/redis \
+  --dir "${REDIS_DIR}" \
   --appendonly yes \
   --protected-mode yes \
-  --logfile /data/redis/redis.log
+  --logfile "${REDIS_DIR}/redis.log"
 REDIS_STARTED=1
 
 for attempt in $(seq 1 30); do
