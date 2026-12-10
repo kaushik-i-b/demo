@@ -1,2 +1,0 @@
-      topResumedActivity=ActivityRecord{3fb912c u0 com.crimson.launcher/.MainActivity t8}
-  ResumedActivity: ActivityRecord{3fb912c u0 com.crimson.launcher/.MainActivity t8}

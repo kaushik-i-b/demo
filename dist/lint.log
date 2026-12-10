@@ -34,7 +34,7 @@ Daemon will be stopped at the end of the build
 Wrote HTML report to file:///home/runner/work/demo/demo/app/build/reports/lint-results-debug.html
 
 > Task :app:lintDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796903422430.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796904026348.json
 
-BUILD SUCCESSFUL in 35s
+BUILD SUCCESSFUL in 37s
 26 actionable tasks: 8 executed, 1 from cache, 17 up-to-date
