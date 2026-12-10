@@ -1,9 +1,0 @@
-   2  Error        ProduceStateDoesNotAssignValue
-   1  Warning      DataExtractionRules
-   1  Warning      DefaultLocale
-   6  Warning      GradleDependency
-   1  Warning      ObsoleteSdkInt
-   1  Warning      OldTargetApi
-   1  Warning      UnusedResources
-ERROR ProduceStateDoesNotAssignValue /home/runner/work/demo/demo/app/src/main/java/com/crimson/launcher/ui/components/AppIcon.kt 52 produceState calls should assign `value` inside the producer lambda
-ERROR ProduceStateDoesNotAssignValue /home/runner/work/demo/demo/app/src/main/java/com/crimson/launcher/graphics/FrameClock.kt 35 produceState calls should assign `value` inside the producer lambda
