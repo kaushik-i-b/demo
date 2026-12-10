@@ -60,7 +60,7 @@ fun FavouritesScreen(
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        CText(String.format("%02d", i + 1), size = 13.sp, color = c.accent, family = CrimsonFonts.dots, weight = FontWeight.Black)
+                        CText(String.format(java.util.Locale.US, "%02d", i + 1), size = 13.sp, color = c.accent, family = CrimsonFonts.dots, weight = FontWeight.Black)
                         Spacer(Modifier.width(10.dp))
                         AppIcon(app, iconStyle, 40.dp)
                         Spacer(Modifier.width(12.dp))

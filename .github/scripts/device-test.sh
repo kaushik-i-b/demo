@@ -74,7 +74,15 @@ tap_text "pin to home"; sleep 2; back
 check "PIN APPEARS ON HOME" "PINNED"; shot 08-home-pinned
 tap_text "cfg"; sleep 3; check "SETTINGS OPENS" "CONFIGURATION"
 tap_text "neural"; sleep 2; shot 09-theme-cyan
-tap_text "original"; sleep 2; back; sleep 1; shot 10-original-icons
+tap_text "original"; sleep 3; back; sleep 2; shot 10-original-icons
+python3 - "$OUT/10-original-icons.png" >> "$R" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGB'); w, h = im.size
+dock = im.crop((int(w*0.08), int(h*0.85), int(w*0.92), int(h*0.92)))
+px = list(dock.getdata()); colourful = sum(1 for r,g,b in px if max(r,g,b) - min(r,g,b) > 60 and max(r,g,b) > 120)
+print("ORIGINAL ICONS SHOW COLOUR:", "PASS" if colourful > 400 else "FAIL", f"({colourful} colourful px in dock)")
+PY
 tap_text "cfg"; sleep 2; tap_text "neon mono"; tap_text "crimson red"; sleep 1; back
 
 # --- Persistence across process death ---

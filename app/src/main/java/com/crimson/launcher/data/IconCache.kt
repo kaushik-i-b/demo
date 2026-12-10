@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.crimson.launcher.domain.IconStyle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -35,6 +38,9 @@ class IconCache(context: Context, private val apps: AppRepository) {
             (value.bitmap.width * value.bitmap.height * (if (value.isAlphaMask) 1 else 4)) / 1024
     }
 
+    private val _generation = MutableStateFlow(0)
+    val generation: StateFlow<Int> = _generation.asStateFlow()
+
     private fun cacheKey(key: String, style: IconStyle) = "${style.name}|$key"
 
     fun peek(key: String, style: IconStyle): Icon? = cache.get(cacheKey(key, style))
@@ -54,6 +60,7 @@ class IconCache(context: Context, private val apps: AppRepository) {
         if (packages.isEmpty()) return
         cache.snapshot().keys.filter { k -> packages.any { p -> k.substringAfter('|').startsWith("$p/") } }
             .forEach { cache.remove(it) }
+        _generation.value = _generation.value + 1
     }
 
     private fun render(key: String, style: IconStyle): Icon? {

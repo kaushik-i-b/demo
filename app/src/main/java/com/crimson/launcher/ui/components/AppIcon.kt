@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -49,8 +50,13 @@ fun neonMatrix(accent: Color): ColorMatrix {
 fun AppIcon(app: AppEntry, style: IconStyle, size: Dp, modifier: Modifier = Modifier) {
     val cache = LocalIconCache.current
     val c = LocalCrimson.current
-    val icon by produceState(cache?.peek(app.key, style), app.key, style) {
-        value = value ?: cache?.get(app.key, style)
+    // Generation bumps when packages update, so changed icons are re-rendered.
+    val generation = cache?.generation?.collectAsState()?.value ?: 0
+    // Always re-resolve for the *current* key/style: produceState keeps the previous value
+    // across key changes, which would otherwise show the old style's bitmap.
+    val icon by produceState(cache?.peek(app.key, style), app.key, style, generation) {
+        value = cache?.peek(app.key, style)
+        value = cache?.get(app.key, style)
     }
     val filter = remember(c.accent, style, icon?.isAlphaMask) {
         when {

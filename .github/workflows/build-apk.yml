@@ -53,6 +53,9 @@ jobs:
                   l = i.find('location')
                   print('ERROR', i.get('id'), (l.get('file') if l is not None else ''), (l.get('line') if l is not None else ''), i.get('message'))
           PY
+      - name: Python imaging for screenshot checks
+        if: success()
+        run: pip install --quiet pillow
       - name: Enable KVM for emulator
         if: success()
         run: |

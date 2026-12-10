@@ -118,7 +118,7 @@ fun CommandScreen(
                     }
                 }
             } else {
-                SectionLabel("RESOLVED", trailing = "%02d".format(suggestions.size))
+                SectionLabel("RESOLVED", trailing = String.format(java.util.Locale.US, "%02d", suggestions.size))
                 Spacer(Modifier.height(6.dp))
                 if (suggestions.isEmpty()) {
                     CText("NO MATCHING COMMAND OR APP", Modifier.padding(vertical = 16.dp), size = 13.sp, color = c.textDim, spacing = 1.sp)

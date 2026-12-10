@@ -1,5 +1,6 @@
 package com.crimson.launcher.graphics
 
+import android.annotation.SuppressLint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +32,7 @@ fun rememberAnimationClock(running: Boolean): FloatState {
 }
 
 /** Wall clock that ticks on minute boundaries (no per-second recomposition). */
+@SuppressLint("ProduceStateDoesNotAssignValue") // assigned before and inside the loop
 @Composable
 fun rememberMinuteClock(key: Any?): State<LocalDateTime> = produceState(LocalDateTime.now(), key) {
     value = LocalDateTime.now()
