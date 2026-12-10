@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -275,12 +279,15 @@ fun CrimsonSlider(
     display: (Float) -> String = { "${(it * 100).toInt()}%" },
 ) {
     val c = LocalCrimson.current
-    val frac = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+    // Local value while dragging; persisted once on release (avoids a DataStore write per frame).
+    var local by remember(value) { mutableFloatStateOf(value) }
+    val commit by rememberUpdatedState(onChange)
+    val frac = ((local - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
     fun fromX(x: Float, w: Float) = (range.start + (x / w).coerceIn(0f, 1f) * (range.endInclusive - range.start))
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CText(label, Modifier.weight(1f), size = 15.sp)
-            CText(display(value), size = 13.sp, color = c.accent, family = CrimsonFonts.dots, weight = FontWeight.Black)
+            CText(display(local), size = 13.sp, color = c.accent, family = CrimsonFonts.dots, weight = FontWeight.Black)
         }
         Spacer(Modifier.height(6.dp))
         Canvas(
@@ -289,15 +296,15 @@ fun CrimsonSlider(
                 .height(28.dp)
                 .semantics {
                     contentDescription = label
-                    progressBarRangeInfo = ProgressBarRangeInfo(value, range)
-                    setProgress { v -> onChange(v.coerceIn(range.start, range.endInclusive)); true }
+                    progressBarRangeInfo = ProgressBarRangeInfo(local, range)
+                    setProgress { v -> val nv = v.coerceIn(range.start, range.endInclusive); local = nv; commit(nv); true }
                 }
                 .pointerInput(range) {
-                    detectTapGestures { o -> onChange(fromX(o.x, size.width.toFloat())) }
+                    detectTapGestures { o -> val nv = fromX(o.x, size.width.toFloat()); local = nv; commit(nv) }
                 }
                 .pointerInput(range) {
-                    detectHorizontalDragGestures { change, _ ->
-                        change.consume(); onChange(fromX(change.position.x, size.width.toFloat()))
+                    detectHorizontalDragGestures(onDragEnd = { commit(local) }) { change, _ ->
+                        change.consume(); local = fromX(change.position.x, size.width.toFloat())
                     }
                 },
         ) {

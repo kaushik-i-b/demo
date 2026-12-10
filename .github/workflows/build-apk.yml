@@ -39,6 +39,39 @@ jobs:
         if: success()
         continue-on-error: true
         run: gradle --no-daemon lintDebug 2>&1 | tail -n 40 | tee lint.log
+      - name: Lint summary
+        if: always()
+        run: |
+          mkdir -p dist
+          python3 - <<'PY' > dist/lint-summary.txt || true
+          import collections, xml.etree.ElementTree as E
+          r = E.parse('app/build/reports/lint-results-debug.xml').getroot()
+          c = collections.Counter((i.get('severity'), i.get('id')) for i in r.findall('issue'))
+          for (sev, iid), n in sorted(c.items()): print(f"{n:4d}  {sev:12s} {iid}")
+          for i in r.findall('issue'):
+              if i.get('severity') in ('Error', 'Fatal'):
+                  l = i.find('location')
+                  print('ERROR', i.get('id'), (l.get('file') if l is not None else ''), (l.get('line') if l is not None else ''), i.get('message'))
+          PY
+      - name: Enable KVM for emulator
+        if: success()
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Device smoke test (Android 14 emulator)
+        if: success()
+        continue-on-error: true
+        timeout-minutes: 25
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash .github/scripts/device-test.sh
       - name: Commit build output back to branch
         if: always()
         run: |
