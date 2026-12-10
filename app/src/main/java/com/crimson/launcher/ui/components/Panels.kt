@@ -23,7 +23,7 @@ import com.crimson.launcher.ui.theme.LocalCrimson
 
 /** Full-screen overlay surface that blocks touches from reaching the home screen beneath. */
 @Composable
-fun PanelSurface(alpha: Float = 0.93f, content: @Composable BoxScope.() -> Unit) {
+fun PanelSurface(alpha: Float = 0.975f, content: @Composable BoxScope.() -> Unit) {
     val c = LocalCrimson.current
     Box(
         Modifier

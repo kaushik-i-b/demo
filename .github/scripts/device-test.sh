@@ -1,21 +1,28 @@
 #!/bin/bash
-# Emulator smoke test: install, become HOME, drive gestures, screenshot, collect crashes.
+# Emulator smoke test: install, become HOME, verify every gesture via the accessibility tree,
+# screenshot each screen, test persistence across process death, collect crashes.
 set -x
-OUT=dist/device; mkdir -p "$OUT"
+OUT=dist/device; rm -rf "$OUT"; mkdir -p "$OUT"
 APK=app/build/outputs/apk/release/app-release.apk
 PKG=com.crimson.launcher
+R="$OUT/results.txt"; : > "$R"
 adb wait-for-device
 adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
-if ! adb install -r "$APK" > "$OUT/install.txt" 2>&1; then echo "INSTALL FAILED" > "$OUT/result.txt"; exit 0; fi
+if ! adb install -r "$APK" > "$OUT/install.txt" 2>&1; then echo "INSTALL: FAIL" >> "$R"; exit 0; fi
+echo "INSTALL: PASS" >> "$R"
 adb shell cmd role add-role-holder android.app.role.HOME $PKG 0 >> "$OUT/install.txt" 2>&1
 adb shell cmd package set-home-activity $PKG/.MainActivity >> "$OUT/install.txt" 2>&1
 adb logcat -c
 adb shell input keyevent KEYCODE_HOME; sleep 8
+if adb shell dumpsys activity activities | grep -m1 "topResumedActivity" | grep -q "$PKG/.MainActivity"; then echo "DEFAULT HOME: PASS" >> "$R"; else echo "DEFAULT HOME: FAIL" >> "$R"; fi
 SIZE=$(adb shell wm size | tail -1 | sed 's/.*: //' | tr -d '\r'); W=${SIZE%x*}; H=${SIZE#*x}; CX=$((W/2))
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 back() { adb shell input keyevent KEYCODE_BACK; sleep 2; }
-tap_text() {  # tap the centre of the first UI node whose text starts with $1
-  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1
+dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1; }
+has() { dump; grep -qi "$1" /tmp/ui.xml; }
+check() { if has "$2"; then echo "$1: PASS" >> "$R"; else echo "$1: FAIL" >> "$R"; fi; }
+tap_text() {  # tap (or long-press) the first node whose text/desc starts with $1
+  dump
   python3 - "$1" "${2:-tap}" <<'PY'
 import re,sys,subprocess,xml.etree.ElementTree as E
 want=sys.argv[1].lower(); mode=sys.argv[2]
@@ -31,35 +38,53 @@ else: print('MISS',want)
 PY
   sleep 2
 }
-adb shell dumpsys activity activities | grep -m2 -E "topResumedActivity|ResumedActivity" > "$OUT/top-activity.txt"
+
+# --- Animated screenshots (full motion) ---
 shot 01-home
-adb shell input swipe $CX $((H*60/100)) $CX $((H*25/100)) 220; sleep 3; shot 02-drawer
+adb shell input swipe $CX $((H*58/100)) $CX $((H*22/100)) 250; sleep 3; shot 02-drawer-swipe-attempt1
 back
-adb shell input swipe $CX $((H*30/100)) $CX $((H*62/100)) 220; sleep 3
-adb shell input text "find%sbanking"; sleep 2; shot 03-command
-back; back
-adb shell input swipe $((W*82/100)) $((H*50/100)) $((W*18/100)) $((H*50/100)) 220; sleep 3; shot 04-dashboard
-back
-adb shell input swipe $((W*18/100)) $((H*50/100)) $((W*82/100)) $((H*50/100)) 220; sleep 3; shot 05-favourites
-back
-# UiAutomator needs an idle UI: battery saver pauses Crimson's animations (also tests that path).
+
+# --- Deterministic checks (battery saver pauses Crimson's animation so the UI goes idle) ---
 adb shell settings put global low_power 1; sleep 3
-shot 06-home-battery-saver
-tap_text "apps"; sleep 2
-tap_text "settings" long; shot 07-app-menu
-tap_text "pin to home"; sleep 2
-back; sleep 2; shot 08-home-pinned
-tap_text "cfg"; sleep 3; shot 09-settings
-tap_text "neural"; sleep 2; shot 10-theme-cyan
-tap_text "crimson red"; sleep 1
+check "HOME RENDERS" "ENTER COMMAND"
+for attempt in 1 2; do
+  adb shell input swipe $CX $((H*58/100)) $CX $((H*22/100)) 250; sleep 3
+  if has "APPLICATIONS"; then echo "SWIPE UP -> DRAWER (attempt $attempt): PASS" >> "$R"; shot 03-drawer; back; break; else echo "SWIPE UP -> DRAWER (attempt $attempt): FAIL" >> "$R"; fi
+done
+adb shell input swipe $CX $((H*30/100)) $CX $((H*62/100)) 250; sleep 3
+check "SWIPE DOWN -> COMMAND" "OFFLINE ENGINE"
+adb shell input text "open%scalc"; sleep 2; check "COMMAND SUGGESTS CALCULATOR" "OPEN CALCULATOR"; shot 04-command
+back; back
+adb shell input swipe $((W*82/100)) $((H*50/100)) $((W*18/100)) $((H*50/100)) 250; sleep 3
+check "SWIPE LEFT -> DASHBOARD" "SYSTEM TELEMETRY"; shot 05-dashboard
 back
-adb shell settings put global low_power 0
-adb shell input keyevent KEYCODE_HOME; sleep 3
-# Process recreation: kill and come back.
-adb shell am kill $PKG; adb shell input keyevent KEYCODE_HOME; sleep 6; shot 11-after-restart
+adb shell input swipe $((W*18/100)) $((H*50/100)) $((W*82/100)) $((H*50/100)) 250; sleep 3
+check "SWIPE RIGHT -> FAVOURITES" "FAVOURITES"
+back
+check "BACK RETURNS HOME" "ENTER COMMAND"
+adb shell input swipe $CX $((H*14/100)) $CX $((H*14/100)) 1300; sleep 2
+check "LONG-PRESS EMPTY -> CUSTOMIZE" "CUSTOMIZE"; shot 06-customize
+back
+adb shell "input tap $CX $((H*14/100)) & sleep 0.12; input tap $CX $((H*14/100))"; sleep 3
+check "DOUBLE TAP -> COMMAND (default)" "OFFLINE ENGINE"
+back; back
+tap_text "apps"; sleep 2
+tap_text "settings" long; check "LONG-PRESS APP -> MENU" "PIN TO HOME"; shot 07-app-menu
+tap_text "pin to home"; sleep 2; back
+check "PIN APPEARS ON HOME" "PINNED"; shot 08-home-pinned
+tap_text "cfg"; sleep 3; check "SETTINGS OPENS" "CONFIGURATION"
+tap_text "neural"; sleep 2; shot 09-theme-cyan
+tap_text "original"; sleep 2; back; sleep 1; shot 10-original-icons
+tap_text "cfg"; sleep 2; tap_text "neon mono"; tap_text "crimson red"; sleep 1; back
+
+# --- Persistence across process death ---
+adb shell am kill $PKG; adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 6
+check "FAVOURITE PERSISTS AFTER PROCESS DEATH" "Settings"
+adb shell settings put global low_power 0; sleep 3; shot 11-after-restart
+
 adb logcat -d -b crash > "$OUT/crash-log.txt"
 adb logcat -d | grep -iE "AndroidRuntime|FATAL|ANR in|$PKG" | tail -n 150 > "$OUT/logcat.txt"
 adb shell dumpsys gfxinfo $PKG | head -n 24 > "$OUT/gfxinfo-emulator.txt"
-if [ -s "$OUT/crash-log.txt" ] && grep -q "$PKG" "$OUT/crash-log.txt"; then echo "CRASH DETECTED" > "$OUT/result.txt"; else echo "NO CRASHES" > "$OUT/result.txt"; fi
-adb shell pidof $PKG >> "$OUT/result.txt" || echo "process not running" >> "$OUT/result.txt"
+if grep -q "$PKG" "$OUT/crash-log.txt"; then echo "CRASHES: FOUND" >> "$R"; else echo "CRASHES: NONE" >> "$R"; fi
+cat "$R"
 exit 0

@@ -74,7 +74,7 @@ fun CommandScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { runCatching { focus.requestFocus(); keyboard?.show() } }
 
-    PanelSurface(alpha = 0.95f) {
+    PanelSurface(alpha = 0.98f) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal = 16.dp)) {
             PanelHeader("COMMAND", "AI//", onClose, closeGlyph = "▲")
             Row(

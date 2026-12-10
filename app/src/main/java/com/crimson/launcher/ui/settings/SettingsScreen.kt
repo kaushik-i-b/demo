@@ -73,7 +73,7 @@ fun SettingsScreen(
 ) {
     val c = LocalCrimson.current
     val u = actions.update
-    PanelSurface(alpha = 0.96f) {
+    PanelSurface(alpha = 0.98f) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
             PanelHeader("CONFIGURATION", "CFG//", onClose)
 

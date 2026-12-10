@@ -33,8 +33,9 @@ fun rememberAnimationClock(running: Boolean): FloatState {
 /** Wall clock that ticks on minute boundaries (no per-second recomposition). */
 @Composable
 fun rememberMinuteClock(key: Any?): State<LocalDateTime> = produceState(LocalDateTime.now(), key) {
+    value = LocalDateTime.now()
     while (true) {
-        value = LocalDateTime.now()
         delay(60_000L - (System.currentTimeMillis() % 60_000L) + 25L)
+        value = LocalDateTime.now()
     }
 }

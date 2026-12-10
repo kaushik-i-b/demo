@@ -50,7 +50,7 @@ fun AppIcon(app: AppEntry, style: IconStyle, size: Dp, modifier: Modifier = Modi
     val cache = LocalIconCache.current
     val c = LocalCrimson.current
     val icon by produceState(cache?.peek(app.key, style), app.key, style) {
-        if (value == null) value = cache?.get(app.key, style)
+        value = value ?: cache?.get(app.key, style)
     }
     val filter = remember(c.accent, style, icon?.isAlphaMask) {
         when {
