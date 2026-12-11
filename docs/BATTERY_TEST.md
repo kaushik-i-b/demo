@@ -1,4 +1,4 @@
-# Reproducible battery comparison: Crimson v0.2 vs Crimson v2.0 dev vs Nothing Launcher
+# Reproducible battery comparison: Nothing Launcher vs Crimson v0.2 vs v2.0 dev vs v2.1 dev
 
 Goal: compare launcher-induced idle drain under matched conditions. Results are observations, not guarantees.
 
@@ -31,5 +31,18 @@ for a 10-minute screen-off window and compare launcher-process CPU slices.
 | Nothing Launcher | | | | | | |
 | Crimson v0.2 | | | | | | |
 | Crimson v2.0 dev | | | | | | |
+| Crimson v2.1 dev | | | | | | |
+
+## v2.1 scenarios (run each launcher through all three)
+1. **Overnight standby** — as above, 8 h screen off.
+2. **Daily use** — scripted 30 min: 20 app launches from the drawer, 10 searches, open Control Centre 10×,
+   2 theme switches, notifications dashboard opened 5× (dashboard enabled). Measure `%/hour` and
+   `dumpsys gfxinfo <pkg>` janky frames; read Performance Lab before/after.
+3. **Photo wallpaper** — Personal Photo theme with blur level 2, then repeat scenario 2. Compare with the
+   AMOLED theme to isolate photo cost (processing happens once; Lab shows import/blur ms and cache size).
+
+Record Performance Lab values (cold/warm start, search P95, Control Centre open latency, frame P90/P99,
+notification processing ms) alongside the battery table. Treat all numbers as observations for this phone,
+OS build and usage, not guarantees.
 
 Note: the earlier observation (14 % held over ~6 h standby) was uncontrolled; use this table for comparisons.

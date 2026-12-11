@@ -12,4 +12,13 @@
 | Notification access | special, opt-in | Icons settings | Unread dots + media controls (counts only) |
 | Storage Access Framework folders | per-folder grant | Search Sources › Add folder | Document name index |
 
-Not requested: INTERNET, location, phone state, CALL_PHONE (calls open the dialer), accessibility service, usage stats.
+| ACCESS_WIFI_STATE | normal | install | Control Centre reads Wi-Fi on/off (v2.1) |
+| SET_WALLPAPER | normal | install | Apply a picked photo as Android home/lock wallpaper on request (v2.1) |
+| USE_BIOMETRIC | normal | install | Private folder unlock via BiometricPrompt (v2.1) |
+| WRITE_SETTINGS | special, opt-in | first brightness/auto-rotate use | Brightness slider, auto-rotate tile (v2.1) |
+| ACCESS_NOTIFICATION_POLICY | special, opt-in | first DND tap | Do Not Disturb tile (v2.1) |
+| PACKAGE_USAGE_STATS | special, opt-in | Settings › Drawer | Frequent apps from Android usage (v2.1, optional) |
+
+See `docs/v2.1/FEATURE_PERMISSION_MATRIX.md` for the full v2.1 matrix.
+
+Not requested: INTERNET, location, phone state, CALL_PHONE (calls open the dialer), accessibility service, overlay (SYSTEM_ALERT_WINDOW), foreground services.

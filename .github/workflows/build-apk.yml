@@ -24,6 +24,13 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: crimson-ci-debug-keystore-v1
+      # Optional, preferred: a stable dev key from a repository secret (base64 of a keystore with the
+      # standard debug alias/passwords). Never printed, never committed. Without it the cached key is used.
+      - name: Stable dev signing key from repository secret (optional)
+        env:
+          KS: ${{ secrets.CRIMSON_DEV_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then mkdir -p ~/.android; echo "$KS" | base64 -d > ~/.android/debug.keystore; echo "Using secret dev keystore"; else echo "No secret keystore; using cached CI key"; fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
@@ -52,6 +59,10 @@ jobs:
           cp app/build/outputs/apk/dev/app-dev.apk out/Crimson-AI-v2.1-dev.apk
           cp app/build/outputs/apk/debug/app-debug.apk out/Crimson-AI-v2.1-debug.apk
           ls -la out
+          # Public certificate fingerprint only (lets you confirm updates are signed by the same key).
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          mkdir -p dist; $BT/apksigner verify --print-certs out/Crimson-AI-v2.1-dev.apk | grep -E "SHA-256|DN" > dist/signing-cert.txt || true
+          sha256sum out/Crimson-AI-v2.1-dev.apk > dist/apk-sha256.txt
       - name: Lint
         if: success()
         continue-on-error: true
