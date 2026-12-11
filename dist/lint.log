@@ -34,7 +34,7 @@
 Wrote HTML report to file:///home/runner/work/demo/demo/app/build/reports/lint-results-debug.html
 
 > Task :app:lintDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_5-1796973474106.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_5-1796975208496.json
 
-BUILD SUCCESSFUL in 1m 33s
+BUILD SUCCESSFUL in 56s
 28 actionable tasks: 8 executed, 1 from cache, 19 up-to-date
