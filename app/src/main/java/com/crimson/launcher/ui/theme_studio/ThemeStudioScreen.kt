@@ -208,7 +208,7 @@ private fun MyThemes(list: List<SavedTheme>, a: ThemeActions, onLoad: (SavedThem
     }
     CText("SAVES THE APPLIED LOOK (APPLY FIRST).", size = 10.sp, color = c.textDim, spacing = 0.6.sp)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { CrimsonTextField(name, { name = it }, "THEME NAME") }
+        Box(Modifier.weight(1f)) { CrimsonTextField(name, { name = it }, "THEME NAME", onDone = { a.saveCustom(name); name = ""; a.toast("THEME SAVED") }) }
         Spacer(Modifier.width(8.dp))
         NeonButton("SAVE THEME", { a.saveCustom(name); name = ""; a.toast("THEME SAVED") }, compact = true)
     }

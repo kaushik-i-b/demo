@@ -194,7 +194,7 @@ fun AppActionSheet(app: AppEntry, style: IconStyle, state: AppMenuState, a: AppM
 }
 
 @Composable
-fun CrimsonTextField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+fun CrimsonTextField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, onDone: (() -> Unit)? = null) {
     val c = LocalCrimson.current
     Box(
         modifier.fillMaxWidth().height(46.dp).neonPlate(c.accent, c.background, remember { ChamferShape(8.dp) }, glow = 0.4f).padding(horizontal = 12.dp),
@@ -205,6 +205,8 @@ fun CrimsonTextField(value: String, onChange: (String) -> Unit, placeholder: Str
             value = value, onValueChange = onChange, singleLine = true,
             textStyle = TextStyle(color = c.text, fontSize = 16.sp, fontFamily = CrimsonFonts.rajdhani, fontWeight = FontWeight.SemiBold),
             cursorBrush = SolidColor(c.accent), modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = if (onDone != null) androidx.compose.ui.text.input.ImeAction.Done else androidx.compose.ui.text.input.ImeAction.Default),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onDone?.invoke() }),
         )
     }
 }

@@ -55,6 +55,7 @@ fun rememberPhotoPicker(onImported: (String) -> Unit): () -> Unit {
     return { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 }
 
+@android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")
 @Composable
 fun rememberPhotoBitmap(id: String?, wPx: Int, hPx: Int, blur: Int = 0): Bitmap? {
     val ui = LocalPhotoUi.current
@@ -67,6 +68,7 @@ fun rememberPhotoBitmap(id: String?, wPx: Int, hPx: Int, blur: Int = 0): Bitmap?
 @Composable
 fun rememberPhotoAnalysis(id: String?, t: PhotoTransform, aspect: Float): PhotoAnalysis? = rememberPhotoAnalysisFor(LocalPhotoUi.current, id, t, aspect)
 
+@android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")
 @Composable
 fun rememberPhotoAnalysisFor(ui: PhotoUi?, id: String?, t: PhotoTransform, aspect: Float): PhotoAnalysis? {
     val a by produceState<PhotoAnalysis?>(null, id, t, aspect) {

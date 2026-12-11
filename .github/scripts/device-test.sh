@@ -114,7 +114,7 @@ tap_text "a–z list"; sleep 2; tap_text "□ category folders"; sleep 2; check 
 tap_text "category folders"; sleep 2; tap_text "□ one-handed"; sleep 2; check "ONE-HANDED LAYOUT" "ALL · ONE-HANDED"; shot 03e-drawer-onehanded
 tap_text "one-handed"; sleep 2; tap_text "□ smart categories"; sleep 2
 tap_exact "EDIT"; sleep 2; check "CATEGORY EDIT MODE" "+ NEW CATEGORY"
-tap_text "+ new category"; sleep 2; tap_edit -1; adb shell input text "daily"; sleep 1; shot 03f1-new-category-sheet; adb shell input keyevent KEYCODE_BACK; sleep 2; tap_exact "CREATE"; sleep 2
+tap_text "+ new category"; sleep 2; tap_edit -1; adb shell input text "daily"; sleep 1; shot 03f1-new-category-sheet; adb shell input keyevent KEYCODE_ENTER; sleep 2
 check "CUSTOM CATEGORY CREATED" "DAILY"; shot 03f-drawer-edit
 tap_exact "DONE"; sleep 1
 tap_text "search apps"; adb shell input text "chrom"; sleep 2
@@ -192,7 +192,7 @@ check "THEME STUDIO OPENS" "BUILT-IN THEMES"
 check "10 BUILT-IN THEMES (PERSONAL PHOTO LISTED)" "PERSONAL PHOTO"; shot 14a-theme-studio
 tap_text "minimal white"; sleep 2; check "LIVE PREVIEW BEFORE APPLY" "PREVIEW · NOT APPLIED"; shot 14b-preview-white
 tap_exact "APPLY"; sleep 2
-tap_edit 0; adb shell input text "test%slook"; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2; tap_exact "SAVE THEME"; sleep 2
+tap_edit 0; adb shell input text "test%slook"; sleep 1; adb shell input keyevent KEYCODE_ENTER; sleep 2
 check "CUSTOM THEME SAVED" "TEST LOOK"
 adb shell input keyevent KEYCODE_HOME; sleep 3; shot 14c-home-white
 L=$(lum "$OUT/14c-home-white.png" 0.05 0.3 0.95 0.6); echo "METRIC HOME LUMINANCE (MINIMAL WHITE): $L" >> "$R"
@@ -227,7 +227,7 @@ else:
 PY
 sleep 6; adb logcat -d -s CrimsonPhoto >> "$OUT/install.txt"; shot 15q-after-pick
 check "PHOTO PICKER RETURNS INTO THEME STUDIO" "CHANGE HOME PHOTO"
-adb shell input swipe $CX $((H*80/100)) $CX $((H*45/100)) 300; sleep 2
+for i in 1 2 3 4; do if has "EXTRACTED ACCENT"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*45/100)) 300; sleep 2; done
 check "ACCENT EXTRACTED FROM PHOTO" "EXTRACTED ACCENT"; shot 15b-studio-photo
 tap_exact "APPLY"; sleep 2
 adb shell input keyevent KEYCODE_HOME; sleep 3; shot 15a-photo-home

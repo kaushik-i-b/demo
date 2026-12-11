@@ -391,7 +391,7 @@ private fun CategoriesLayout(
         var name by remember(id) { mutableStateOf("") }
         BottomSheetFrame({ renaming = null }) {
             SectionLabel("RENAME CATEGORY"); Spacer(Modifier.height(10.dp))
-            CrimsonTextField(name, { name = it }, "NEW NAME")
+            CrimsonTextField(name, { name = it }, "NEW NAME", onDone = { a.rename(id, name); renaming = null })
             Spacer(Modifier.height(10.dp))
             NeonButton("SAVE", { a.rename(id, name); renaming = null }, active = true, compact = true)
         }
@@ -400,7 +400,7 @@ private fun CategoriesLayout(
         var name by remember { mutableStateOf("") }
         BottomSheetFrame({ creating = false }) {
             SectionLabel("NEW CATEGORY"); Spacer(Modifier.height(10.dp))
-            CrimsonTextField(name, { name = it }, "NAME (E.G. DAILY)")
+            CrimsonTextField(name, { name = it }, "NAME (E.G. DAILY)", onDone = { a.create(name); creating = false })
             Spacer(Modifier.height(10.dp))
             NeonButton("CREATE", { a.create(name); creating = false }, active = true, compact = true)
         }
