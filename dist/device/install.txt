@@ -1,10 +1,5 @@
 Performing Streamed Install
 Success
-Error: see logcat for details.
-java.util.concurrent.TimeoutException
 Success
-media id: 1000000019
-Starting: Intent { act=android.intent.action.SEND typ=image/jpeg flg=0x1 cmp=com.crimson.launcher.dev/com.crimson.launcher.photos.SharePhotoActivity (has extras) }
 --------- beginning of main
-12-11 07:01:07.890  9101  9129 W CrimsonPhoto: import failed: SecurityException: com.crimson.launcher.dev has no access to content://media/external/images/media/1000000019
-12-11 07:01:07.890  9101  9129 I CrimsonPhoto: import failed in 157 ms
+12-11 07:33:11.770  9649  9672 I CrimsonPhoto: import ok in 454 ms
