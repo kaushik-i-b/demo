@@ -348,21 +348,21 @@ private fun CategoriesLayout(
 ) {
     var renaming by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
+    // Edit tools sit outside the grid so entering edit mode never scrolls them out of view.
+    Column(Modifier.fillMaxSize()) {
+    if (editing) Column(Modifier.padding(vertical = 6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NeonButton("+ NEW CATEGORY", { creating = true }, compact = true)
+            NeonButton("RESTORE BUILT-INS", a.restoreBuiltIns, compact = true)
+        }
+        Spacer(Modifier.height(6.dp))
+        CText("LONG-PRESS AND DRAG AN APP ONTO A CATEGORY HEADER TO MOVE IT", size = 10.sp, color = LocalCrimson.current.textDim, spacing = 0.6.sp, maxLines = 2)
+    }
     LazyVerticalGrid(
-        columns = GridCells.Fixed(settings.gridColumns), modifier = Modifier.fillMaxSize().nestedScroll(pull),
+        columns = GridCells.Fixed(settings.gridColumns), modifier = Modifier.weight(1f).fillMaxWidth().nestedScroll(pull),
         contentPadding = PaddingValues(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (!editing) extras(data, settings, size, a)
-        if (editing) item(key = "edit_tools", span = { GridItemSpan(maxLineSpan) }) {
-            Column(Modifier.padding(vertical = 8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NeonButton("+ NEW CATEGORY", { creating = true }, compact = true)
-                    NeonButton("RESTORE BUILT-INS", a.restoreBuiltIns, compact = true)
-                }
-                Spacer(Modifier.height(6.dp))
-                CText("LONG-PRESS AND DRAG AN APP ONTO A CATEGORY HEADER TO MOVE IT", size = 10.sp, color = LocalCrimson.current.textDim, spacing = 0.6.sp, maxLines = 2)
-            }
-        }
         sections.forEachIndexed { i, sec ->
             item(key = "h_" + sec.id, span = { GridItemSpan(maxLineSpan) }) {
                 CategoryHeader(sec, editing, first = i == 0, last = i == sections.lastIndex, a, { renaming = sec.id },
@@ -385,6 +385,7 @@ private fun CategoriesLayout(
             }
         }
         if (!editing) privateSection(data, settings, size, a)
+    }
     }
     renaming?.let { id ->
         var name by remember(id) { mutableStateOf("") }

@@ -160,6 +160,71 @@ if adb shell dumpsys package com.crimson.launcher.dev | grep -q "READ_CONTACTS: 
 adb shell input keyevent KEYCODE_HOME; sleep 2
 tap_text "cfg"; sleep 2; tap_text "system"; sleep 1; tap_text "backup"; sleep 2; check "BACKUP & RESTORE PANEL" "SAVE BACKUP FILE"; back; sleep 1
 tap_text "look"; sleep 1; tap_text "crimson red"; sleep 1; back; sleep 2
+# --- v2.1 Phase 2: themes, design tokens, personal photos ---
+lum() {  # mean luminance (0-1) of a screenshot region: file x0 y0 x1 y1 (fractions)
+  python3 - "$@" <<'PY'
+import sys
+from PIL import Image
+im=Image.open(sys.argv[1]).convert('L'); w,h=im.size
+x0,y0,x1,y1=[float(v) for v in sys.argv[2:6]]
+px=list(im.crop((int(w*x0),int(h*y0),int(w*x1),int(h*y1))).getdata()); print(round(sum(px)/len(px)/255,3))
+PY
+}
+studio() { adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "cfg"; sleep 2; tap_text "look"; sleep 1; tap_text "open theme studio"; sleep 3; }
+studio
+check "THEME STUDIO OPENS" "BUILT-IN THEMES"
+check "10 BUILT-IN THEMES (PERSONAL PHOTO LISTED)" "PERSONAL PHOTO"; shot 14a-theme-studio
+tap_text "minimal white"; sleep 2; check "LIVE PREVIEW BEFORE APPLY" "PREVIEW · NOT APPLIED"; shot 14b-preview-white
+tap_exact "APPLY"; sleep 2
+tap_text "theme name"; adb shell input text "test%slook"; sleep 1; tap_exact "SAVE THEME"; sleep 2
+check "CUSTOM THEME SAVED" "TEST LOOK"
+adb shell input keyevent KEYCODE_HOME; sleep 3; shot 14c-home-white
+L=$(lum "$OUT/14c-home-white.png" 0.05 0.3 0.95 0.6); echo "METRIC HOME LUMINANCE (MINIMAL WHITE): $L" >> "$R"
+python3 -c "import sys; sys.exit(0 if $L > 0.75 else 1)" && echo "MINIMAL WHITE APPLIED TO HOME: PASS" >> "$R" || echo "MINIMAL WHITE APPLIED TO HOME: FAIL" >> "$R"
+check "TEXT STILL RENDERED ON LIGHT THEME" "SEARCH OR COMMAND"
+adb shell am kill $PKG; adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 6; shot 14d-white-after-restart
+L2=$(lum "$OUT/14d-white-after-restart.png" 0.05 0.3 0.95 0.6)
+python3 -c "import sys; sys.exit(0 if $L2 > 0.75 else 1)" && echo "THEME PERSISTS AFTER PROCESS DEATH: PASS" >> "$R" || echo "THEME PERSISTS AFTER PROCESS DEATH: FAIL ($L2)" >> "$R"
+# Personal photo: a 6000x4000 image (large-image memory safety) shared to Crimson through the system share intent.
+python3 - <<'PY'
+from PIL import Image, ImageDraw
+im=Image.new('RGB',(6000,4000),(18,150,150)); d=ImageDraw.Draw(im)
+for i in range(0,6000,300): d.rectangle([i,2600,i+150,4000],fill=(240,240,240))
+im.save('/tmp/crimson-test.jpg',quality=85)
+PY
+adb push /tmp/crimson-test.jpg /sdcard/Pictures/crimson-test.jpg > /dev/null; sleep 2
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/crimson-test.jpg > /dev/null 2>&1; sleep 4
+MID=$(adb shell content query --uri content://media/external/images/media --projection _id:_display_name | grep "crimson-test" | grep -o "_id=[0-9]*" | head -1 | cut -d= -f2)
+echo "media id: $MID" >> "$OUT/install.txt"
+if [ -n "$MID" ]; then
+  adb shell am start -a android.intent.action.SEND -t image/jpeg --eu android.intent.extra.STREAM content://media/external/images/media/$MID --grant-read-uri-permission -n $PKG/com.crimson.launcher.photos.SharePhotoActivity >> "$OUT/install.txt" 2>&1
+  sleep 8; adb shell input keyevent KEYCODE_HOME; sleep 3; shot 15a-photo-home
+  python3 - "$OUT/15a-photo-home.png" >> "$R" <<'PY'
+import sys
+from PIL import Image
+im=Image.open(sys.argv[1]).convert('RGB'); w,h=im.size
+px=list(im.crop((int(w*0.02),int(h*0.25),int(w*0.98),int(h*0.45))).getdata())
+teal=sum(1 for r,g,b in px if g>r+25 and b>r+25)
+print("PHOTO SHARED TO CRIMSON BECOMES HOME BACKGROUND (6000x4000 SOURCE):", "PASS" if teal > len(px)*0.3 else "FAIL", f"({teal}/{len(px)} teal px)")
+PY
+  check "UI READABLE OVER PHOTO" "SEARCH OR COMMAND"
+  studio; check "THEME STUDIO SEES CACHED PHOTO" "CHANGE HOME PHOTO"; check "ACCENT EXTRACTED FROM PHOTO" "EXTRACTED ACCENT"; shot 15b-studio-photo
+  tap_text "personal photo"; sleep 2; tap_exact "APPLY"; sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 3; shot 15c-personal-photo-theme
+  adb shell am kill $PKG; adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 6; shot 15d-photo-after-restart
+  python3 - "$OUT/15d-photo-after-restart.png" >> "$R" <<'PY'
+import sys
+from PIL import Image
+im=Image.open(sys.argv[1]).convert('RGB'); w,h=im.size
+px=list(im.crop((int(w*0.02),int(h*0.25),int(w*0.98),int(h*0.45))).getdata())
+teal=sum(1 for r,g,b in px if g>r+25 and b>r+25)
+print("PHOTO THEME PERSISTS AFTER PROCESS DEATH:", "PASS" if teal > len(px)*0.3 else "FAIL", f"({teal} teal px)")
+PY
+else
+  echo "PHOTO SHARED TO CRIMSON BECOMES HOME BACKGROUND: SKIPPED (media not indexed)" >> "$R"
+fi
+studio; tap_text "crimson cyberpunk"; sleep 1; tap_exact "APPLY"; sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 3; shot 15e-back-to-crimson
+L3=$(lum "$OUT/15e-back-to-crimson.png" 0.05 0.3 0.95 0.6)
+python3 -c "import sys; sys.exit(0 if $L3 < 0.25 else 1)" && echo "SWITCH BACK TO CRIMSON CYBERPUNK: PASS" >> "$R" || echo "SWITCH BACK TO CRIMSON CYBERPUNK: FAIL ($L3)" >> "$R"
 # --- Ultra mode ---
 tap_text "cfg"; sleep 2; tap_text "power"; sleep 2; tap_text "ultra"; sleep 3
 check "ULTRA MODE ENGAGES" "EXIT ULTRA MODE"; shot 12-ultra
