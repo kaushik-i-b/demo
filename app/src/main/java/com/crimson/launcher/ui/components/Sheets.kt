@@ -265,3 +265,21 @@ fun CustomizeSheet(
         NeonButton("ALL SETTINGS", onAllSettings, Modifier.fillMaxWidth())
     }
 }
+
+/** Explicit confirmation for calls, messages and mode changes requested by commands or voice. */
+@Composable
+fun ConfirmSheet(title: String, detail: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val c = LocalCrimson.current
+    BottomSheetFrame(onCancel) {
+        SectionLabel("CONFIRM")
+        Spacer(Modifier.height(10.dp))
+        CText(title, size = 20.sp, family = CrimsonFonts.orbitron, weight = FontWeight.Bold, spacing = 1.sp, maxLines = 2)
+        Spacer(Modifier.height(4.dp))
+        CText(detail, size = 13.sp, color = c.textDim, maxLines = 3)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NeonButton("CONFIRM", onConfirm, active = true)
+            NeonButton("CANCEL", onCancel)
+        }
+    }
+}

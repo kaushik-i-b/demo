@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Crimson Universal Search: keyword + fuzzy ranking over enabled local providers.
@@ -69,7 +71,7 @@ class SearchEngine(
     fun results(queries: Flow<String>): Flow<SearchState> = queries
         .debounce { if (it.isBlank()) 0L else 90L }
         .distinctUntilChanged()
-        .mapLatest { q -> run(q) }
+        .mapLatest { q -> withContext(Dispatchers.Default) { run(q) } }
 
     suspend fun run(query: String): SearchState {
         val s = settings.value.search
@@ -86,7 +88,7 @@ class SearchEngine(
             return SearchState(q, hit, latencyMs = ms, fromCache = true, missingPermissions = missing(s))
         }
         val all = coroutineScope {
-            providers.map { p -> async { withTimeoutOrNull(900) { runCatching { p.search(q, 8) }.getOrDefault(emptyList()) } ?: emptyList() } }.awaitAll().flatten()
+            providers.map { p -> async(Dispatchers.Default) { withTimeoutOrNull(900) { runCatching { p.search(q, 8) }.getOrDefault(emptyList()) } ?: emptyList() } }.awaitAll().flatten()
         }
         val sections = Ranking.sections(all)
         val ms = (SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000

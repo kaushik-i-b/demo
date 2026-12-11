@@ -269,8 +269,9 @@ class LocalCommandEngine : CommandEngine {
             else -> a.toString()
         }
 
-        fun normalize(s: String): String =
-            s.lowercase().replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+        private val nonAlnum = Regex("[^a-z0-9 ]")
+        private val spaces = Regex("\\s+")
+        fun normalize(s: String): String = s.lowercase().replace(nonAlnum, " ").replace(spaces, " ").trim()
 
         /** 0 = no match, 1 = exact. */
         fun matchScore(query: String, label: String): Float {

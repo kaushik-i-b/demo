@@ -119,6 +119,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
     val counts by vm.notificationCounts.collectAsStateWithLifecycle()
     val media by vm.media.collectAsStateWithLifecycle()
     val torchOn by vm.torchOn.collectAsStateWithLifecycle()
+    val pendingConfirm by vm.confirm.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -182,7 +183,14 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                 "ULTRA" -> { vm.toggleUltra(); goHome() }
                 else -> panel = runCatching { Panel.valueOf(action.panel) }.getOrDefault(Panel.HOME)
             }
-            else -> { if (!vm.runSystemAction(action)) vm.toast("NOT AVAILABLE"); goHome() }
+            else -> if (vm.runSystemAction(action)) goHome() else vm.executeIntelligence(action) { d ->
+                when (d) {
+                    com.crimson.launcher.intelligence.UiDirective.Home -> goHome()
+                    com.crimson.launcher.intelligence.UiDirective.Stay -> Unit
+                    is com.crimson.launcher.intelligence.UiDirective.Search -> { vm.searchQuery.value = d.query; panel = Panel.COMMAND }
+                    is com.crimson.launcher.intelligence.UiDirective.Panel -> { parentPanel = null; panel = runCatching { Panel.valueOf(d.name) }.getOrDefault(Panel.HOME) }
+                }
+            }
         }
     }
 
@@ -448,6 +456,12 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                             dismiss = { menuKey = null },
                         ),
                     )
+                }
+
+                pendingConfirm?.let { pc ->
+                    com.crimson.launcher.ui.components.ConfirmSheet(pc.title, pc.detail,
+                        onConfirm = { vm.confirm.value = null; pc.run() },
+                        onCancel = { vm.confirm.value = null; vm.toast("CANCELLED") })
                 }
 
                 toast?.let { msg ->

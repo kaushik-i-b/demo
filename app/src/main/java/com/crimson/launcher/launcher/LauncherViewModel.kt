@@ -26,6 +26,7 @@ import com.crimson.launcher.domain.ShortcutEntry
 import com.crimson.launcher.domain.StorageInfo
 import com.crimson.launcher.domain.move
 import com.crimson.launcher.intelligence.Assistants
+import com.crimson.launcher.intelligence.UiDirective
 import com.crimson.launcher.notifications.NotificationState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -369,6 +370,71 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private var chatGptHintShown = false
     private fun maybeChatGptHint() { if (!chatGptHintShown) { chatGptHintShown = true; toast(Assistants.CHATGPT_VOICE_HINT) } }
+
+    // ---------- Crimson Intelligence: resolve → check → confirm → execute ----------
+    val confirm = MutableStateFlow<com.crimson.launcher.intelligence.PendingConfirm?>(null)
+    val speaker by lazy { com.crimson.launcher.intelligence.Speaker(application) }
+
+    private fun reply(msg: String) {
+        toast(msg)
+        if (settings.value.ai.speakReplies && settings.value.ai.enabled) speaker.say(msg.lowercase())
+    }
+
+    private fun confirmOrRun(title: String, detail: String, run: () -> Unit) {
+        if (settings.value.ai.confirmSensitive) confirm.value = com.crimson.launcher.intelligence.PendingConfirm(title, detail, run) else run()
+    }
+
+    fun executeIntelligence(action: CommandAction, ui: (com.crimson.launcher.intelligence.UiDirective) -> Unit) {
+        val ctx = getApplication<Application>()
+        val R = com.crimson.launcher.intelligence.ActionRouter
+        viewModelScope.launch {
+            when (action) {
+                is CommandAction.CallContact, is CommandAction.MessageContact -> {
+                    if (!com.crimson.launcher.search.SearchPermissions.contacts(ctx)) {
+                        reply("ALLOW CONTACTS IN SEARCH SOURCES FIRST"); ui(UiDirective.Panel("SEARCH_SETTINGS")); return@launch
+                    }
+                    val name = if (action is CommandAction.CallContact) action.name else (action as CommandAction.MessageContact).name
+                    val c = R.resolveContact(ctx, name)
+                    if (c == null) { reply("NO CONTACT NAMED ${name.uppercase()}"); ui(UiDirective.Stay); return@launch }
+                    when (action) {
+                        is CommandAction.CallContact -> confirmOrRun("CALL ${c.name.uppercase()}?", c.number) { R.dial(ctx, c.number); reply("CALLING ${c.name.uppercase()}") }
+                        is CommandAction.MessageContact -> if (action.whatsapp) confirmOrRun("WHATSAPP ${c.name.uppercase()}?", c.number + " · OPENS A CHAT IN WHATSAPP") { Modules.whatsapp(ctx, this@LauncherViewModel, c.number) }
+                            else confirmOrRun("TEXT ${c.name.uppercase()}?", c.number) { R.sms(ctx, c.number) }
+                        else -> Unit
+                    }
+                    ui(UiDirective.Home)
+                }
+                is CommandAction.FindDocuments -> {
+                    if (!settings.value.search.documents || settings.value.search.documentTrees.isEmpty()) { reply("PICK A FOLDER FOR DOCUMENT SEARCH FIRST"); ui(UiDirective.Panel("SEARCH_SETTINGS")) }
+                    else ui(UiDirective.Search(action.query))
+                }
+                is CommandAction.FindPhotos -> {
+                    if (!settings.value.search.media || !com.crimson.launcher.search.SearchPermissions.media(ctx)) { reply("ALLOW PHOTO SEARCH IN SEARCH SOURCES FIRST"); ui(UiDirective.Panel("SEARCH_SETTINGS")) }
+                    else ui(UiDirective.Search(action.query.ifBlank { "photos" }))
+                }
+                is CommandAction.SetPowerMode -> if (action.mode == PowerMode.ULTRA) confirmOrRun("ACTIVATE ULTRA MODE?", "AI, INDEXING, WIDGETS AND EFFECTS OFF. CALLS AND ALARMS ARE UNAFFECTED.") { setPowerMode(PowerMode.ULTRA); ui(UiDirective.Home) }
+                    else { setPowerMode(action.mode); reply("${action.mode.title} MODE"); ui(UiDirective.Home) }
+                CommandAction.ExitUltra -> { val s = settings.value; setPowerMode(s.power.modeBeforeAuto ?: s.power.lastMode.takeIf { it != PowerMode.ULTRA } ?: PowerMode.BALANCED); reply("ULTRA OFF"); ui(UiDirective.Home) }
+                is CommandAction.ApplyProfile -> confirmOrRun("SWITCH TO ${action.profile.title} PROFILE?", "CHANGES CRIMSON SETTINGS ONLY") { applyProfile(action.profile); ui(UiDirective.Home) }
+                is CommandAction.SetTheme -> { updateSettings { it.copy(theme = action.preset, visualStyle = com.crimson.launcher.domain.VisualStyle.CUSTOM) }; reply("THEME · ${action.preset.title}"); ui(UiDirective.Home) }
+                is CommandAction.Flashlight -> {
+                    val ok = when (action.on) { null -> flashlight.toggle(); else -> flashlight.set(action.on) }
+                    reply(if (!ok) "NO FLASHLIGHT AVAILABLE" else if (flashlight.on.value) "FLASHLIGHT ON" else "FLASHLIGHT OFF"); ui(UiDirective.Home)
+                }
+                is CommandAction.OpenSettingsPage -> { if (!R.start(ctx, android.content.Intent(R.settingsAction(action.page)))) reply("SETTINGS PAGE UNAVAILABLE"); ui(UiDirective.Home) }
+                is CommandAction.TalkToAssistant -> {
+                    if (!settings.value.ai.enabled) { reply("AI IS DISABLED"); ui(UiDirective.Stay); return@launch }
+                    if (action.provider == com.crimson.launcher.domain.AssistantProvider.CRIMSON_LOCAL) { requestAssist(); return@launch }
+                    if (!Assistants.isAvailable(ctx, action.provider)) { reply("${action.provider.title} IS NOT INSTALLED"); ui(UiDirective.Stay); return@launch }
+                    R.askAssistant(ctx, action.provider, action.prompt)
+                    if (action.provider == com.crimson.launcher.domain.AssistantProvider.CHATGPT && action.prompt == null) maybeChatGptHint()
+                    ui(UiDirective.Home)
+                }
+                is CommandAction.StartTimer -> { if (!R.timer(ctx, action.seconds)) reply("NO CLOCK APP FOR TIMERS") else reply(action.seconds?.let { "TIMER SET" } ?: "OPENING TIMERS"); ui(UiDirective.Home) }
+                else -> { reply("NOT AVAILABLE"); ui(UiDirective.Stay) }
+            }
+        }
+    }
 
     /** Returns false when the action is UI-level and must be handled by the caller. */
     fun runSystemAction(action: CommandAction): Boolean {

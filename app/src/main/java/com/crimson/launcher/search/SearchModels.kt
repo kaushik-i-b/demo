@@ -58,7 +58,12 @@ interface SearchProvider {
 
 /** Pure ranking helpers (unit-tested). */
 object Ranking {
-    fun normalize(s: String): String = s.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ").replace(Regex("\\s+"), " ").trim()
+    private val nonWord = Regex("[^\\p{L}\\p{N} ]")
+    private val spaces = Regex("\\s+")
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Precompiled patterns + a small memo: called for every candidate on every keystroke. */
+    fun normalize(s: String): String = cache[s] ?: s.lowercase().replace(nonWord, " ").replace(spaces, " ").trim().also { if (cache.size < 4096) cache[s] = it }
 
     /** 0 = no match, 1 = exact. Fuzzy: prefix, word-prefix, contains, initials, subsequence. */
     fun score(query: String, text: String): Float {

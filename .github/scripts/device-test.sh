@@ -59,6 +59,7 @@ for i in $(seq 1 12); do adb shell input keyevent KEYCODE_DEL; done
 adb shell input text "wifi"; sleep 2; check "SEARCH FINDS SETTINGS PAGE" "Wi-Fi"; shot 04b-search-wifi
 for i in $(seq 1 6); do adb shell input keyevent KEYCODE_DEL; done
 adb shell input text "chrom"; sleep 2; check "SEARCH FINDS APP (FUZZY PREFIX)" "Chrome"
+for q in setti blue phot calc; do for i in $(seq 1 6); do adb shell input keyevent KEYCODE_DEL; done; adb shell input text "$q"; sleep 2; done
 back; back
 adb shell input swipe $((W*82/100)) $((H*50/100)) $((W*18/100)) $((H*50/100)) 250; sleep 3
 check "SWIPE LEFT -> WIDGETS" "WIDGETS"; check "CRIMSON WIDGETS RENDER" "SYSTEM STATUS"; shot 05-widgets
@@ -92,10 +93,36 @@ tap_text "cfg"; sleep 2; tap_text "glyph matrix"; sleep 2; back; sleep 2; shot 1
 tap_text "cfg"; sleep 2; tap_text "crimson cyberpunk"; sleep 1
 # --- Phase 3 panels ---
 tap_text "cfg"; sleep 2; tap_text "system"; sleep 2; tap_text "performance lab"; sleep 3
-check "PERFORMANCE LAB OPENS WITH REAL METRICS" "CRIMSON PROCESS PSS"; shot 11b-lab
+check "PERFORMANCE LAB OPENS WITH REAL METRICS" "COLD START"; shot 11b-lab
+python3 - >> "$R" <<'PY'
+import re, xml.etree.ElementTree as E
+try:
+    t=[(n.get('text') or '') for n in E.parse('/tmp/ui.xml').getroot().iter('node')]
+    for key in ("COLD START (PROCESS → FIRST FRAME)", "ACTIVITY → FIRST FRAME", "QUERIES MEASURED", "MEDIAN", "P95"):
+        if key in t:
+            i=t.index(key); vals=[x for x in t[i+1:i+4] if re.search(r'\d', x)]
+            print(f"METRIC {key}: {vals[0] if vals else 'n/a'} (emulator, software GPU)")
+except Exception as e: print("METRIC parse failed", e)
+PY
 back; sleep 1; tap_text "profiles"; sleep 2; check "PROFILES PANEL" "ENDURANCE"; tap_text "apply"; sleep 2; shot 11c-profiles
 tap_text "leave profile"; sleep 1; back; sleep 1; tap_text "glyph matrix"; sleep 2; check "GLYPH PANEL (GRACEFUL ON NON-NOTHING)" "NOT A NOTHING PHONE"; shot 11d-glyph
 back; sleep 1; back; sleep 2
+# --- Phase 4: Crimson Intelligence, confirmations, permissions, backup ---
+openfind() { adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "find"; sleep 2; }
+openfind; adb shell input text "turn%son%sthe%sflashlight"; sleep 2
+check "INTENT PARSER: FLASHLIGHT" "FLASHLIGHT ON"; tap_text "flashlight on"; sleep 2
+openfind; adb shell input text "activate%sultra%smode"; sleep 2; tap_text "ultra mode"; sleep 2
+check "SENSITIVE ACTION ASKS FOR CONFIRMATION" "ACTIVATE ULTRA MODE?"; shot 11e-confirm; tap_text "cancel"; sleep 1
+openfind; adb shell input text "change%smy%stheme%sto%sblue"; sleep 2; check "INTENT PARSER: THEME" "THEME: PLASMA BLUE"; tap_text "theme: plasma blue"; sleep 2; shot 11f-theme-blue
+openfind; adb shell input text "start%sa%stimer%sfor%s5%sminutes"; sleep 2; check "INTENT PARSER: TIMER" "TIMER 5 MIN"
+openfind; adb shell input text "call%snick"; sleep 2; tap_text "call nick"; sleep 3
+check "CONTACT ACTION WITHOUT PERMISSION -> SEARCH SOURCES" "SEARCH SOURCES"
+tap_text "search contacts"; sleep 3; shot 11g-permission-dialog
+if has "Allow"; then echo "PROGRESSIVE PERMISSION DIALOG SHOWN: PASS" >> "$R"; tap_text "allow"; sleep 2; else echo "PROGRESSIVE PERMISSION DIALOG SHOWN: FAIL" >> "$R"; fi
+check "CONTACTS SOURCE ENABLED AFTER GRANT" "SEARCH CONTACTS"
+adb shell input keyevent KEYCODE_HOME; sleep 2
+tap_text "cfg"; sleep 2; tap_text "system"; sleep 1; tap_text "backup"; sleep 2; check "BACKUP & RESTORE PANEL" "SAVE BACKUP FILE"; back; sleep 1
+tap_text "look"; sleep 1; tap_text "crimson red"; sleep 1; back; sleep 2
 # --- Ultra mode ---
 tap_text "cfg"; sleep 2; tap_text "power"; sleep 2; tap_text "ultra"; sleep 3
 check "ULTRA MODE ENGAGES" "EXIT ULTRA MODE"; shot 12-ultra

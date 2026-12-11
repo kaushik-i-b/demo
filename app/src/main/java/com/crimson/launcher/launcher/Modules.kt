@@ -49,7 +49,14 @@ object Modules {
         lab = { close -> LabPanel(activity, vm, close) },
         profiles = { close -> ProfilesPanel(vm, close) },
         glyph = { close -> GlyphPanel(vm, close) },
+        backup = { close -> BackupPanel(vm, close) },
     )
+
+    @Composable
+    private fun BackupPanel(vm: LauncherViewModel, close: () -> Unit) {
+        val settings by vm.settings.collectAsStateWithLifecycle()
+        com.crimson.launcher.ui.backup.BackupScreen(settings, restore = { r -> vm.updateSettings { r } }, toast = vm::toast, onClose = close)
+    }
 
     // ------------------------------------------------------------------ performance lab
 
@@ -346,12 +353,44 @@ object Modules {
     }
 }
 
-/** Filled in by the voice module (phase 4). */
+/** Push-to-talk voice: permission on first use, recognizer destroyed after every session. */
 object VoiceHooks {
-    class Controller(val listening: Boolean, val status: String?, val toggle: (() -> Unit)?) {
-        @Composable fun AutoStart(@Suppress("UNUSED_PARAMETER") requested: Boolean) = Unit
+    class Controller(val listening: Boolean, val status: String?, val toggle: (() -> Unit)?, private val autoStart: () -> Unit) {
+        @Composable fun AutoStart(requested: Boolean) {
+            androidx.compose.runtime.LaunchedEffect(requested) { if (requested) autoStart() }
+        }
     }
-    @Composable fun controller(@Suppress("UNUSED_PARAMETER") activity: Activity, @Suppress("UNUSED_PARAMETER") vm: LauncherViewModel, @Suppress("UNUSED_PARAMETER") execute: (CommandAction) -> Unit): Controller? = null
+
+    @Composable
+    fun controller(activity: Activity, vm: LauncherViewModel, execute: (CommandAction) -> Unit): Controller? {
+        val settings by vm.settings.collectAsStateWithLifecycle()
+        val power by vm.power.collectAsStateWithLifecycle()
+        if (!settings.ai.enabled || !settings.ai.voiceEnabled || !power.ai) return null
+        val session = remember { com.crimson.launcher.intelligence.VoiceSession(activity.applicationContext) }
+        if (!remember { session.available() }) return Controller(false, "VOICE RECOGNITION NOT INSTALLED", null) { }
+        val state by session.state.collectAsStateWithLifecycle()
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { session.stop() } }
+        fun onText(text: String) {
+            vm.searchQuery.value = text
+            // Confident deterministic command → run it (sensitive ones still ask for confirmation).
+            vm.suggest(text).firstOrNull()?.takeIf { it.score >= 0.9f && it.action !is CommandAction.SearchApps }?.let { execute(it.action) }
+        }
+        fun begin() = session.start(settings.ai.preferOfflineRecognition, ::onText)
+        val perm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+            if (ok) begin() else vm.toast("MICROPHONE PERMISSION DENIED · VOICE OFF")
+        }
+        fun startOrAsk() {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(activity, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) begin()
+            else perm.launch(android.Manifest.permission.RECORD_AUDIO)
+        }
+        val status = when {
+            state.listening -> "LISTENING" + if (state.offline) " (ON-DEVICE)" else ""
+            state.error != null -> state.error
+            state.partial != null -> "HEARD: ${state.partial!!.uppercase()}"
+            else -> null
+        }
+        return Controller(state.listening, status, { if (state.listening) session.stop() else startOrAsk() }) { startOrAsk() }
+    }
 }
 
 /** Profile names for the profile-switcher widget. */

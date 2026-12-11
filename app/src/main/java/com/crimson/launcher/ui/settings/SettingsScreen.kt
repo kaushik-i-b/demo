@@ -367,6 +367,12 @@ private fun AiTab(settings: LauncherSettings, data: SettingsData, u: ((LauncherS
             CrimsonSwitch("CONFIRM CALLS, MESSAGES & MODE CHANGES", a.confirmSensitive, { v -> ua { it.copy(confirmSensitive = v) } })
             CText("THE MICROPHONE IS USED ONLY WHILE YOU HOLD A VOICE SESSION OPEN. NO WAKE WORD, NO ALWAYS-LISTENING.", size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 2)
         }
+        Group("ON-DEVICE MODEL") {
+            CText("NOT INSTALLED. THIS BUILD SHIPS NO LANGUAGE MODEL OR INFERENCE RUNTIME, SO NOTHING RUNS IN THE BACKGROUND. COMMANDS ABOVE ARE PARSED DETERMINISTICALLY; FREE-FORM QUESTIONS GO TO YOUR CHOSEN ASSISTANT APP.", size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 5)
+        }
+        Group("CLOUD AI") {
+            CText("NONE BUILT IN. CRIMSON HAS NO INTERNET PERMISSION AND HOLDS NO API KEYS.", size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 2)
+        }
     }
 }
 
