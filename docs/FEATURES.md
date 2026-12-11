@@ -1,3 +1,25 @@
+# Feature status — Crimson AI 2.1 (dev)
+
+## New in v2.1 (status from the CI emulator run; see `docs/v2.1/FEATURE_PERMISSION_MATRIX.md`)
+| Feature | Status | Notes |
+|---|---|---|
+| Smart categorised drawer (package DB + Android category, Uncategorized fallback) | ✅ | 14 categories; no label guessing |
+| 6 drawer layouts, fast scroll, edit mode (rename/create/reorder/delete/restore), drag to header | ✅ | |
+| Per-app category overrides, recently installed, frequent apps | ✅ | Usage-access ranking 🟢 |
+| Work profile tab, private folder (Crimson-only hiding, biometric) | 🟢 | Not a system app lock |
+| Design tokens, 10 built-in themes, custom themes, import/export | ✅ | Contrast enforced |
+| Personal photos (picker/share), crop/zoom/pan, dim, static blur, accent, auto-scrim | ✅ | Android lock/home wallpaper 🟢 |
+| Photo widgets (several, each its own photo) | 🟢 | |
+| Control Centre (swipe down), honest tiles, sliders, media, layout options, QS tile | ✅ | Global overlay ⛔ (omitted) |
+| Notification dashboard (opt-in): categories, grouping, masking, actions, reply, dismiss | ✅ | Reply needs device 🟢 |
+| Lock Screen Studio (8 clocks, previews, lock wallpaper) | ✅ | Companion clock 🧪 |
+| Crimson Charge panel + Android screen saver | ✅ / 🟢 | |
+| Crimson Edge sidebar | ✅ | |
+| New commands + typo-tolerant search | ✅ | |
+| Performance Lab v2.1 metrics | ✅ | |
+
+---
+
 # Feature status — Crimson AI 2.0 (dev)
 
 **Legend:** ✅ implemented & emulator-tested · 🟢 implemented, needs real-device testing · 🟡 partial · 🧪 experimental · ⛔ unsupported (Android/OEM limits)
