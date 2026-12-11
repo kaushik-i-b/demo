@@ -1,0 +1,2 @@
+<testsuite name="com.crimson.launcher.CommandEngineTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-11T01:04:15" hostname="runnervm5g69j" time="0.107">
+<testsuite name="com.crimson.launcher.PowerAndConfigTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-11T01:04:15" hostname="runnervm5g69j" time="0.203">
