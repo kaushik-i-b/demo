@@ -476,7 +476,8 @@ private fun FoldersLayout(sections: List<DrawerSection>, data: DrawerData, setti
         items(sections.filter { it.apps.isNotEmpty() }, key = { "fd_" + it.id }) { sec ->
             Column(
                 Modifier.neonPlate(c.accent.copy(alpha = 0.5f), c.surface.copy(alpha = 0.85f), remember { ChamferShape(12.dp) }, glow = 0.2f)
-                    .clickable(role = Role.Button, onClickLabel = "Open ${sec.title}") { open = sec.id }.padding(10.dp),
+                    .clickable(role = Role.Button, onClickLabel = "Open ${sec.title}") { open = sec.id }
+                    .semantics { contentDescription = "Folder ${sec.title}" }.padding(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

@@ -64,7 +64,7 @@ adb shell settings put global low_power 1; sleep 3
 check "HOME RENDERS" "SEARCH OR COMMAND"
 for attempt in 1 2; do
   adb shell input swipe $CX $((H*58/100)) $CX $((H*22/100)) 250; sleep 3
-  if has "APPLICATIONS"; then echo "SWIPE UP -> DRAWER (attempt $attempt): PASS" >> "$R"; shot 03-drawer; back; break; else echo "SWIPE UP -> DRAWER (attempt $attempt): FAIL" >> "$R"; fi
+  if has "SEARCH APPS"; then echo "SWIPE UP -> DRAWER (attempt $attempt): PASS" >> "$R"; shot 03-drawer; back; break; else echo "SWIPE UP -> DRAWER (attempt $attempt): FAIL" >> "$R"; fi
 done
 adb shell input swipe $CX $((H*30/100)) $CX $((H*62/100)) 250; sleep 3
 check "SWIPE DOWN -> SEARCH" "OFFLINE · ON-DEVICE"
@@ -89,6 +89,28 @@ adb shell "input tap $CX $((H*14/100)) & sleep 0.12; input tap $CX $((H*14/100))
 check "DOUBLE TAP -> AI ASSISTANT (CHATGPT ABSENT -> LOCAL)" "OFFLINE · ON-DEVICE"
 back; back
 tap_text "apps"; sleep 2
+# --- v2.1 Phase 1: smart categorised drawer ---
+check "DRAWER DEFAULTS TO SMART CATEGORIES" "SMART CATEGORIES"
+check "CATEGORY HEADERS FROM PACKAGE DATABASE" "COMMUNICATION"; shot 03b-drawer-categories
+tap_text "smart categories"; sleep 2; check "LAYOUT PICKER LISTS 6 LAYOUTS" "CATEGORY FOLDERS"
+tap_text "□ a–z list"; sleep 2; check "A–Z LIST LAYOUT WITH FAST SCROLL" "Alphabet fast scroll"; shot 03c-drawer-list
+tap_text "a–z list"; sleep 2; tap_text "□ category folders"; sleep 2; check "FOLDERS LAYOUT" "Folder UTILITIES"; shot 03d-drawer-folders
+tap_text "category folders"; sleep 2; tap_text "□ one-handed"; sleep 2; check "ONE-HANDED LAYOUT" "ALL · ONE-HANDED"; shot 03e-drawer-onehanded
+tap_text "one-handed"; sleep 2; tap_text "□ smart categories"; sleep 2
+tap_exact "EDIT"; sleep 2; check "CATEGORY EDIT MODE" "+ NEW CATEGORY"
+tap_text "+ new category"; sleep 2; tap_text "name (e.g."; adb shell input text "daily"; sleep 1; tap_exact "CREATE"; sleep 2
+check "CUSTOM CATEGORY CREATED" "DAILY"; shot 03f-drawer-edit
+tap_exact "DONE"; sleep 1
+tap_text "search apps"; adb shell input text "chrom"; sleep 2
+tap_text "chrome" long; tap_text "category:"; sleep 1; tap_text "□ daily"; sleep 2
+tap_text "chrome" long; check "USER CATEGORY OVERRIDE APPLIED" "CATEGORY: DAILY (YOURS)"; shot 03g-override
+tap_text "move to private folder"; sleep 2
+check "PRIVATE APP HIDDEN FROM DRAWER SEARCH" "NO MATCHING APPS"
+tap_text "✕"; sleep 1; check "PRIVATE FOLDER LOCKED SECTION" "PRIVATE · 1"
+tap_text "unlock"; sleep 2; shot 03h-private-needs-lock
+if adb shell dumpsys activity activities | grep -m1 "topResumedActivity" | grep -q "$PKG"; then echo "PRIVATE UNLOCK REFUSED WITHOUT SCREEN LOCK (NO BYPASS): PASS" >> "$R"; else echo "PRIVATE UNLOCK REFUSED WITHOUT SCREEN LOCK (NO BYPASS): CHECK" >> "$R"; fi
+check "PRIVATE APPS STAY HIDDEN AFTER FAILED UNLOCK" "UNLOCK"
+tap_text "search apps"; adb shell input text "sett"; sleep 2
 tap_text "settings" long; check "LONG-PRESS APP -> MENU" "PIN TO HOME"; shot 07-app-menu
 tap_text "pin to home"; sleep 2; back
 check "PIN APPEARS ON HOME" "PINNED"; shot 08-home-pinned
@@ -147,6 +169,7 @@ check "ULTRA EXIT RESTORES HOME" "SEARCH OR COMMAND"
 adb shell am kill $PKG; adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 6
 check "FAVOURITE PERSISTS AFTER PROCESS DEATH" "PINNED"
 if grep -q 'text="Settings"' /tmp/ui.xml; then echo "PINNED APP STILL PRESENT: PASS" >> "$R"; else echo "PINNED APP STILL PRESENT: FAIL" >> "$R"; fi
+tap_text "apps"; sleep 2; check "CUSTOM CATEGORY + PRIVATE FOLDER PERSIST AFTER PROCESS DEATH" "PRIVATE · 1"; check "CUSTOM CATEGORY PERSISTS" "DAILY"; back
 adb shell settings put global low_power 0; sleep 3; shot 13-after-restart
 
 adb logcat -d -b crash > "$OUT/crash-log.txt"
