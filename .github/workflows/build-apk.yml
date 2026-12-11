@@ -82,7 +82,7 @@ jobs:
       - name: Device smoke test (Android 14 emulator)
         if: success()
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 45
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

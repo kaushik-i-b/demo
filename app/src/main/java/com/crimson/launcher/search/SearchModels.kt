@@ -81,7 +81,37 @@ object Ranking {
         val initials = words.joinToString("") { it.take(1) }
         if (q.length >= 2 && initials.startsWith(q)) return 0.62f
         if (q.length >= 3 && subsequence(q.replace(" ", ""), t.replace(" ", ""))) return 0.38f
+        // Typo tolerance: one edit for 4–6 letters, two for longer (whole word or same-length prefix).
+        if (q.length >= 4 && !q.contains(' ')) {
+            val max = if (q.length >= 7) 2 else 1
+            if (words.any { w -> typoMatch(q, w, max) }) return 0.5f
+        }
         return 0f
+    }
+
+    private fun typoMatch(q: String, w: String, max: Int): Boolean {
+        if (w.length < q.length - max) return false
+        if (damerau(q, w, max) <= max) return true
+        return w.length > q.length && damerau(q, w.substring(0, q.length), max) <= max
+    }
+
+    /** Optimal-string-alignment Damerau–Levenshtein with early exit above [limit]. */
+    fun damerau(a: String, b: String, limit: Int = Int.MAX_VALUE): Int {
+        if (kotlin.math.abs(a.length - b.length) > limit) return limit + 1
+        val d = Array(a.length + 1) { IntArray(b.length + 1) }
+        for (i in 0..a.length) d[i][0] = i
+        for (j in 0..b.length) d[0][j] = j
+        for (i in 1..a.length) {
+            var rowMin = Int.MAX_VALUE
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                var v = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) v = minOf(v, d[i - 2][j - 2] + 1)
+                d[i][j] = v; if (v < rowMin) rowMin = v
+            }
+            if (rowMin > limit) return limit + 1
+        }
+        return d[a.length][b.length]
     }
 
     private fun subsequence(q: String, s: String): Boolean {

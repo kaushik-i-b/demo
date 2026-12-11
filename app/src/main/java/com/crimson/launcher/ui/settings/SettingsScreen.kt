@@ -93,6 +93,7 @@ class SettingsActions(
     val openBackup: () -> Unit,
     val openGlyph: () -> Unit,
     val openProfiles: () -> Unit,
+    val openPanel: (String) -> Unit = {},
 )
 
 class SettingsData(
@@ -150,6 +151,10 @@ private fun LookTab(settings: LauncherSettings, u: ((LauncherSettings) -> Launch
     val c = LocalCrimson.current
     Group("VISUAL STYLE") {
         NeonButton("OPEN THEME STUDIO (PREVIEW · IMPORT · EXPORT)", actions.openThemeStudio, Modifier.fillMaxWidth(), compact = true)
+        Spacer(Modifier.height(6.dp))
+        NeonButton("LOCK SCREEN STUDIO", { actions.openPanel("LOCK_STUDIO") }, Modifier.fillMaxWidth(), compact = true)
+        Spacer(Modifier.height(6.dp))
+        NeonButton("CRIMSON CHARGE", { actions.openPanel("CHARGE") }, Modifier.fillMaxWidth(), compact = true)
         Spacer(Modifier.height(10.dp))
         ChoiceRow(VisualStyle.entries.filter { it != VisualStyle.CUSTOM }, settings.visualStyle, { it.title }, { v -> u { VisualStyles.apply(v, it) } })
     }
@@ -318,6 +323,14 @@ private fun GesturesTab(settings: LauncherSettings, u: ((LauncherSettings) -> La
         GestureRow("SWIPE RIGHT", g.swipeRight) { v -> ug { it.copy(swipeRight = v) } }
         GestureRow("DOUBLE TAP", g.doubleTap) { v -> ug { it.copy(doubleTap = v) } }
         CText("LONG-PRESS EMPTY SPACE ALWAYS OPENS CUSTOMIZE. GESTURES STARTING AT THE SCREEN EDGES ARE LEFT TO ANDROID NAVIGATION. EVERY ACTION ALSO HAS A BUTTON.", size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 3)
+    }
+    Group("CRIMSON EDGE") {
+        val e = settings.edge
+        CrimsonSwitch("EDGE PANEL", e.enabled, { v -> u { it.copy(edge = it.edge.copy(enabled = v)) } })
+        ChoiceRow(com.crimson.launcher.domain.EdgeSide.entries, e.side, { it.title }, { v -> u { it.copy(edge = it.edge.copy(side = v)) } })
+        CrimsonSwitch("HANDLE ON HOME SCREEN", e.showHandle, { v -> u { it.copy(edge = it.edge.copy(showHandle = v)) } })
+        CrimsonSwitch("STARRED CONTACTS", e.showContacts, { v -> u { it.copy(edge = it.edge.copy(showContacts = v)) } })
+        CText("EDGE LIVES INSIDE CRIMSON ONLY — NO SYSTEM OVERLAY, NO ACCESSIBILITY SERVICE.", size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 2)
     }
     Group("APP ICONS (HOME & DOCK)") {
         IconGestureRow("SWIPE UP ON ICON", g.iconSwipeUp) { v -> ug { it.copy(iconSwipeUp = v) } }

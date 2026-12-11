@@ -20,6 +20,11 @@
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Applying a picked photo as the Android home/lock wallpaper (normal permission). -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Control Centre: read Wi-Fi state (normal); brightness / auto-rotate need the user-granted
+         "Modify system settings" access; Do Not Disturb needs "Do Not Disturb access". -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- Private folder unlock (platform BiometricPrompt; falls back to screen lock). -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Optional special access, granted by the user in Settings, for "frequent apps". -->
@@ -123,6 +128,42 @@
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
+        <service
+            android:name=".power.ControlCentreTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_crimson"
+            android:label="Crimson Control"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service
+            android:name=".power.CompanionClockTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_crimson"
+            android:label="Crimson Clock"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <!-- Crimson Charge screen saver: Android decides when it runs (charging / docked). -->
+        <service
+            android:name=".charge.CrimsonChargeDream"
+            android:exported="true"
+            android:label="Crimson Charge"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+        <!-- Experimental companion clock: shows over the keyguard only when opened; never dismisses it. -->
+        <activity
+            android:name=".lock.CompanionClockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:showWhenLocked="true"
+            android:taskAffinity=".companion"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
         <service
             android:name=".power.AssistantTileService"
             android:exported="true"

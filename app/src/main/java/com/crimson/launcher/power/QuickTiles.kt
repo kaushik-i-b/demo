@@ -64,3 +64,37 @@ class AssistantTileService : TileService() {
 
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
 }
+
+
+/** Quick Settings tile: opens the Crimson Control Centre (Android's own shade is untouched). */
+class ControlCentreTileService : TileService() {
+    override fun onClick() {
+        val intent = android.content.Intent(this, com.crimson.launcher.MainActivity::class.java)
+            .setAction(com.crimson.launcher.MainActivity.ACTION_PANEL).putExtra(com.crimson.launcher.MainActivity.EXTRA_PANEL, "CONTROL")
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 9, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            else @Suppress("DEPRECATION", "StartActivityAndCollapseDeprecated") startActivityAndCollapse(intent)
+        }
+    }
+}
+
+
+/** Quick Settings tile: opens the experimental companion clock (if enabled) or Lock Screen Studio. */
+class CompanionClockTileService : TileService() {
+    private val scope = MainScope()
+    override fun onClick() {
+        scope.launch {
+            val s = (application as CrimsonApp).settingsRepository.settings.first()
+            val intent = if (s.lock.companion) android.content.Intent(this@CompanionClockTileService, com.crimson.launcher.lock.CompanionClockActivity::class.java)
+            else android.content.Intent(this@CompanionClockTileService, com.crimson.launcher.MainActivity::class.java)
+                .setAction(com.crimson.launcher.MainActivity.ACTION_PANEL).putExtra(com.crimson.launcher.MainActivity.EXTRA_PANEL, "LOCK_STUDIO")
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching {
+                if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this@CompanionClockTileService, 11, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                else @Suppress("DEPRECATION", "StartActivityAndCollapseDeprecated") startActivityAndCollapse(intent)
+            }
+        }
+    }
+    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+}

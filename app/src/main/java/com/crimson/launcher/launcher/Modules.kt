@@ -126,7 +126,22 @@ object Modules {
                 m("WIDGET HOST LISTENING", if (vm.widgetHost.isListening) "YES (VISIBLE)" else "NO"),
                 m("NOTIFICATION LISTENER", if (notif) "CONNECTED (OPT-IN)" else "OFF"),
                 m("AI MODEL LOADED", "NONE (NO MODEL IN THIS BUILD)"),
+                m("PENDING JOBSCHEDULER JOBS", "${js?.allPendingJobs?.size ?: 0}"),
             ),
+            v21 = run {
+                val ps = vm.photoStore
+                val notifMs = com.crimson.launcher.notifications.NotificationState.lastProcessMs
+                val cc = vm.ccOpenLatencyMs.value
+                listOf(
+                    m("CONTROL CENTRE OPEN → STATE READ", if (cc > 0) "$cc MS" else "OPEN IT ONCE"),
+                    m("NOTIFICATION PROCESSING (LAST REBUILD)", if (notifMs >= 0) "$notifMs MS" else "DASHBOARD OFF"),
+                    m("NOTIFICATIONS HELD IN MEMORY", "${com.crimson.launcher.notifications.NotificationState.items.value.size}"),
+                    m("PHOTO IMPORT + DOWNSAMPLE (LAST)", if (ps.lastImportMs >= 0) "${ps.lastImportMs} MS" else "—"),
+                    m("STATIC BLUR (LAST, CACHED AFTER)", if (ps.lastBlurMs >= 0) "${ps.lastBlurMs} MS" else "—"),
+                    m("PHOTO CACHE ON DISK", "${ps.cacheBytes() / 1024} KB · ${ps.ids().size} PHOTOS"),
+                    m("PHOTO BITMAP CACHE HIT / MISS", "${ps.cacheHits} / ${ps.cacheMisses}"),
+                )
+            },
         )
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { } }
         com.crimson.launcher.ui.lab.PerformanceLabScreen(

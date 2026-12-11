@@ -47,6 +47,7 @@ class LabData(
     val thermal: List<Metric>,
     val jobs: List<Metric>,
     val power: List<Metric>,
+    val v21: List<Metric> = emptyList(),
 )
 
 class LabActions(val toggleFrameMonitor: () -> Unit, val clearIconCache: () -> Unit, val refresh: () -> Unit, val openBatteryStats: () -> Unit)
@@ -79,6 +80,7 @@ fun PerformanceLabScreen(d: LabData, a: LabActions, onClose: () -> Unit) {
             }
             Block("THERMAL") { d.thermal.forEach { M(it) } }
             Block("CRIMSON BACKGROUND WORK") { d.jobs.forEach { M(it) } }
+            Block("V2.1 SUBSYSTEMS") { d.v21.forEach { M(it) }; Note("COMPARE LAUNCHERS WITH docs/BATTERY_TEST.md (NOTHING LAUNCHER, V0.2, V2.0, V2.1).") }
             Block("NOT AVAILABLE TO LAUNCHERS") {
                 Note("SYSTEM-WIDE CPU LOAD, GPU LOAD, PER-APP BATTERY USE, DEEP-SLEEP TIME AND BATTERY HEALTH % ARE NOT EXPOSED BY PUBLIC ANDROID APIS, SO CRIMSON DOES NOT SHOW THEM. USE ADB (dumpsys batterystats, Perfetto) — SEE docs/BATTERY_TEST.md.")
             }

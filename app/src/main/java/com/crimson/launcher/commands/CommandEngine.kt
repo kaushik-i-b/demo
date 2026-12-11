@@ -32,6 +32,11 @@ sealed interface CommandAction {
     data class TalkToAssistant(val provider: com.crimson.launcher.domain.AssistantProvider, val prompt: String? = null) : CommandAction
     /** null seconds = open the timer UI. */
     data class StartTimer(val seconds: Int?) : CommandAction
+    // ---- v2.1 ----
+    data class ApplyTheme(val themeId: String, val title: String) : CommandAction
+    data class ShowNotifications(val category: com.crimson.launcher.domain.NotifCategory?) : CommandAction
+    /** +1 brighter, -1 dimmer (a ~15% step of the real system brightness). */
+    data class AdjustBrightness(val direction: Int) : CommandAction
 }
 
 enum class SettingsPage(val title: String) {
@@ -114,6 +119,35 @@ object IntentParser {
                 "balanced" in w -> return CommandAction.SetPowerMode(com.crimson.launcher.domain.PowerMode.BALANCED)
                 "saver" in w || "saving" in w -> return CommandAction.SetPowerMode(com.crimson.launcher.domain.PowerMode.SAVER)
             }
+        }
+        // v2.1 panels
+        if (("control" in w && (w.any { it.startsWith("cent") })) || q == "quick settings" || q == "controls") return CommandAction.OpenPanel("CONTROL")
+        if ("lock" in w && ("studio" in w || "screen" in w) && first != "unlock") return CommandAction.OpenPanel("LOCK_STUDIO")
+        if (q == "edge" || q == "open edge" || "sidebar" in w) return CommandAction.OpenPanel("EDGE")
+        if (("charge" in w || "charging" in w) && ("dashboard" in w || "screen" in w)) return CommandAction.OpenPanel("CHARGE")
+        if (w.any { it.startsWith("widget") } && (w.any { it.startsWith("photo") } || first in setOf("open", "show"))) return CommandAction.OpenPanel("WIDGETS")
+        if (w.any { it.startsWith("notification") } && "settings" !in w && "setting" !in w) {
+            val cat = com.crimson.launcher.domain.NotifCategory.entries.firstOrNull { it.name.lowercase() in w || (it == com.crimson.launcher.domain.NotifCategory.PROMOTIONS && "promo" in w) }
+            return CommandAction.ShowNotifications(cat)
+        }
+        if ("brightness" in w || "brighter" in w || "dimmer" in w) {
+            when {
+                w.any { it in setOf("increase", "raise", "up", "brighter", "more", "higher") } -> return CommandAction.AdjustBrightness(1)
+                w.any { it in setOf("decrease", "lower", "down", "dimmer", "less", "reduce", "dim") } -> return CommandAction.AdjustBrightness(-1)
+            }
+        }
+        // "open finance apps", "show games", "social apps"
+        if (first in setOf("open", "show", "list") || "apps" in w) {
+            val catWord = w.firstNotNullOfOrNull { word -> com.crimson.launcher.domain.AppCategory.visible.firstOrNull { c -> c.name.lowercase() == word || c.name.lowercase() == word.removeSuffix("s") || (c == com.crimson.launcher.domain.AppCategory.GAMES && word == "games") } }
+            if (catWord != null && ("apps" in w || "app" in w || catWord == com.crimson.launcher.domain.AppCategory.GAMES)) return CommandAction.SearchApps("", catWord)
+        }
+        // Built-in themes by name: "change theme to ocean", "minimal white theme"
+        if ("theme" in w || "look" in w) {
+            val named = com.crimson.launcher.domain.BuiltInThemes.all.sortedByDescending { it.title.length }.firstOrNull { t ->
+                val words = t.title.lowercase().split(' ')
+                words.all { it in w } || (t.id in w && t.id != "white") || (t.id == "crimson" && "cyberpunk" in w)
+            }
+            if (named != null) return CommandAction.ApplyTheme(named.id, named.title)
         }
         // Theme colour
         if ("theme" in w || "color" in w || "colour" in w || "accent" in w) {
@@ -266,6 +300,11 @@ class LocalCommandEngine : CommandEngine {
             is CommandAction.OpenSettingsPage -> "OPEN ${a.page.title} SETTINGS"
             is CommandAction.TalkToAssistant -> "TALK TO ${a.provider.title}" + (a.prompt?.let { ": ${it.uppercase()}" } ?: "")
             is CommandAction.StartTimer -> a.seconds?.let { s -> "TIMER " + if (s >= 60 && s % 60 == 0) "${s / 60} MIN" else "$s SEC" } ?: "OPEN TIMER"
+            is CommandAction.ApplyTheme -> "THEME: ${a.title}"
+            is CommandAction.ShowNotifications -> "SHOW ${a.category?.title ?: "ALL"} NOTIFICATIONS"
+            is CommandAction.AdjustBrightness -> if (a.direction > 0) "INCREASE BRIGHTNESS" else "DECREASE BRIGHTNESS"
+            is CommandAction.OpenPanel -> "OPEN " + when (a.panel) { "CONTROL" -> "CONTROL CENTRE"; "LOCK_STUDIO" -> "LOCK SCREEN STUDIO"; "EDGE" -> "CRIMSON EDGE"; "CHARGE" -> "CRIMSON CHARGE"; "WIDGETS" -> "WIDGETS"; else -> a.panel }
+            is CommandAction.SearchApps -> a.category?.let { "OPEN ${it.title} APPS" } ?: "SEARCH APPS: ${a.query.uppercase()}"
             else -> a.toString()
         }
 

@@ -176,7 +176,49 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
+    // ---------- v2.1 Control Centre & notification dashboard ----------
+    val controls = com.crimson.launcher.control.SystemControls(application)
+    val controlStates = MutableStateFlow<com.crimson.launcher.control.ControlStates?>(null)
+    /** Wall-clock ms from "open" request to the first state read, for the Performance Lab. */
+    val ccOpenLatencyMs = MutableStateFlow(-1L)
+    val notifications = NotificationState.items
+    /** Category requested by a command ("show work notifications"); consumed by the dashboard. */
+    val notifFilter = MutableStateFlow<com.crimson.launcher.domain.NotifCategory?>(null)
+    val panelRequests = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+    fun requestPanel(name: String) { panelRequests.tryEmit(name) }
+
+    fun refreshControls() {
+        controlStates.value = controls.read(torchOn.value, settings.value.power.mode == PowerMode.ULTRA)
+    }
+
+    /** Re-reads after an action at two points: Android applies some settings asynchronously. */
+    private fun rereadSoon() = viewModelScope.launch {
+        refreshControls(); kotlinx.coroutines.delay(350); refreshControls(); kotlinx.coroutines.delay(900); refreshControls()
+    }
+
+    fun controlTap(id: com.crimson.launcher.domain.ControlId): Boolean {
+        val st = controlStates.value
+        val handled = when (id) {
+            com.crimson.launcher.domain.ControlId.FLASHLIGHT -> { toggleTorch(); true }
+            com.crimson.launcher.domain.ControlId.ULTRA -> { toggleUltra(); true }
+            com.crimson.launcher.domain.ControlId.DND ->
+                if (st?.dndAccess == true) controls.setDnd(st.on[id] != true) else { toast("ALLOW DO NOT DISTURB ACCESS FOR CRIMSON"); controls.open(controls.intentFor(id)); true }
+            com.crimson.launcher.domain.ControlId.ROTATION ->
+                if (st?.canWriteSettings == true) controls.setRotation(st.on[id] != true) else { toast("ALLOW 'MODIFY SYSTEM SETTINGS' FOR CRIMSON"); controls.open(controls.writeSettingsIntent()); true }
+            else -> controls.open(controls.intentFor(id))
+        }
+        if (!handled) toast("ANDROID DID NOT ALLOW THAT CHANGE")
+        rereadSoon()
+        return handled
+    }
+
+    fun setBrightness(v: Int) { if (!controls.setBrightness(v)) { toast("ALLOW 'MODIFY SYSTEM SETTINGS' TO CONTROL BRIGHTNESS") }; rereadSoon() }
+    fun setVolume(v: Int) { controls.setVolume(v); rereadSoon() }
+
     init {
+        viewModelScope.launch {
+            settings.collect { s -> NotificationState.configure(s.notifications.dashboard, s.notifications.rules) }
+        }
         viewModelScope.launch {
             val s = settingsRepo.settings.first()
             if (s.dock == null || s.power.essentialApps == null) {
@@ -280,6 +322,28 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun deleteCustomTheme(id: String) = updateSettings { s -> s.copy(customThemes = s.customThemes.filter { it.id != id }) }
     fun applyCustomTheme(id: String) = updateSettings { s -> s.customThemes.firstOrNull { it.id == id }?.bundle?.applyTo(s) ?: s }
+
+    fun setLockWallpaper(id: String) = viewModelScope.launch {
+        val ok = photoStore.applySystemWallpaper(id, settings.value.photos.lockTransform, home = false, lock = true)
+        if (ok) updateSettings { it.copy(photos = it.photos.copy(lockPhoto = id)) }
+        toast(if (ok) "ANDROID LOCK SCREEN WALLPAPER SET" else "ANDROID REFUSED THE LOCK SCREEN WALLPAPER")
+    }
+
+    /** Starred contacts for Crimson Edge; read on demand, only with READ_CONTACTS already granted. */
+    suspend fun starredContacts(): List<com.crimson.launcher.ui.edge.EdgeContact> = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val ctx = getApplication<android.app.Application>()
+        if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return@withContext emptyList()
+        runCatching {
+            ctx.contentResolver.query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER),
+                android.provider.ContactsContract.CommonDataKinds.Phone.STARRED + "=1", null,
+                android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC")?.use { c ->
+                val out = ArrayList<com.crimson.launcher.ui.edge.EdgeContact>()
+                while (c.moveToNext() && out.size < 6) { val n = c.getString(0) ?: continue; val num = c.getString(1) ?: continue; if (out.none { it.name == n }) out += com.crimson.launcher.ui.edge.EdgeContact(n, num) }
+                out
+            } ?: emptyList()
+        }.getOrDefault(emptyList())
+    }
 
     fun addWidgetPage() = updateSettings { it.copy(widgetPages = it.widgetPages + com.crimson.launcher.domain.WidgetPage()) }
     fun removeWidgetPage(i: Int) = updateSettings { s -> if (s.widgetPages.size <= 1 || s.widgetPages.getOrNull(i)?.slots?.isNotEmpty() == true) s else s.copy(widgetPages = s.widgetPages.filterIndexed { idx, _ -> idx != i }) }
@@ -483,6 +547,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 CommandAction.ExitUltra -> { val s = settings.value; setPowerMode(s.power.modeBeforeAuto ?: s.power.lastMode.takeIf { it != PowerMode.ULTRA } ?: PowerMode.BALANCED); reply("ULTRA OFF"); ui(UiDirective.Home) }
                 is CommandAction.ApplyProfile -> confirmOrRun("SWITCH TO ${action.profile.title} PROFILE?", "CHANGES CRIMSON SETTINGS ONLY") { applyProfile(action.profile); ui(UiDirective.Home) }
                 is CommandAction.SetTheme -> { updateSettings { it.copy(theme = action.preset, visualStyle = com.crimson.launcher.domain.VisualStyle.CUSTOM) }; reply("THEME · ${action.preset.title}"); ui(UiDirective.Home) }
+                is CommandAction.ApplyTheme -> {
+                    val t = com.crimson.launcher.domain.BuiltInThemes.byId(action.themeId)
+                    if (t?.needsPhoto == true && settings.value.photos.homePhoto == null) { reply("CHOOSE A PHOTO IN THEME STUDIO FIRST"); ui(UiDirective.Panel("THEME")) }
+                    else { applyBuiltInTheme(action.themeId); reply("THEME · ${action.title}"); ui(UiDirective.Home) }
+                }
+                is CommandAction.ShowNotifications -> { notifFilter.value = action.category; ui(UiDirective.Panel("NOTIFICATIONS")) }
+                is CommandAction.AdjustBrightness -> {
+                    refreshControls()
+                    val st = controlStates.value
+                    if (st?.canWriteSettings == true && st.brightness != null) {
+                        val next = (st.brightness + action.direction * 38).coerceIn(5, 255)
+                        setBrightness(next); reply("BRIGHTNESS ${next * 100 / 255}%"); ui(UiDirective.Stay)
+                    } else { controls.open(controls.writeSettingsIntent()); reply("ALLOW 'MODIFY SYSTEM SETTINGS' TO CHANGE BRIGHTNESS"); ui(UiDirective.Stay) }
+                }
                 is CommandAction.Flashlight -> {
                     val ok = when (action.on) { null -> flashlight.toggle(); else -> flashlight.set(action.on) }
                     reply(if (!ok) "NO FLASHLIGHT AVAILABLE" else if (flashlight.on.value) "FLASHLIGHT ON" else "FLASHLIGHT OFF"); ui(UiDirective.Home)

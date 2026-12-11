@@ -22,8 +22,18 @@ object ConfigCodec {
     fun encode(s: LauncherSettings): String = json.encodeToString(LauncherSettings.serializer(), s)
 
     fun decodeOrNull(text: String): LauncherSettings? = runCatching {
-        json.decodeFromString(LauncherSettings.serializer(), migrate(text))
+        upgrade(json.decodeFromString(LauncherSettings.serializer(), migrate(text)))
     }.getOrNull()
+
+    /**
+     * Typed upgrades by stored schema. 2→3: drawer + categories (defaults). 3→4: swipe-down now opens
+     * the Control Centre when it still had the old default (search); any custom choice is kept.
+     */
+    fun upgrade(s: LauncherSettings): LauncherSettings {
+        var out = s
+        if (out.schema < 4 && out.gestures.swipeDown == GestureAction.SEARCH) out = out.copy(gestures = out.gestures.copy(swipeDown = GestureAction.CONTROL_CENTRE))
+        return if (out.schema < CONFIG_SCHEMA) out.copy(schema = CONFIG_SCHEMA) else out
+    }
 
     /** Schema migrations go here, keyed by the stored "schema" number. */
     private fun migrate(text: String): String = text
@@ -77,7 +87,7 @@ object ConfigCodec {
         when (kind) {
             KIND_BACKUP -> {
                 val cfg = root["config"] ?: return ImportResult.Invalid("EMPTY BACKUP")
-                val s = json.decodeFromJsonElement(LauncherSettings.serializer(), cfg)
+                val s = upgrade(json.decodeFromJsonElement(LauncherSettings.serializer(), cfg))
                 // Keep this device's personal data and native widgets; take everything else.
                 val nativeSlots = current.widgetPages.map { p -> p.slots.filter { it.appWidgetId != null } }
                 val pages = s.widgetPages.mapIndexed { i, p -> p.copy(slots = p.slots + nativeSlots.getOrElse(i) { emptyList() }) }

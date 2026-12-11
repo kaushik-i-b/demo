@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
  * The whole launcher configuration. Persisted as versioned JSON (DataStore) and used
  * directly for backup / theme export. Every field has a default so older JSON keeps loading.
  */
-const val CONFIG_SCHEMA = 3
+const val CONFIG_SCHEMA = 4
 
 @Serializable
 enum class ThemePreset(val title: String, val argb: Long) {
@@ -46,6 +46,7 @@ enum class GestureAction(val title: String) {
     NONE("NONE"), SEARCH("SEARCH / COMMAND"), DRAWER("APP DRAWER"), DASHBOARD("DASHBOARD"),
     FAVOURITES("FAVOURITES"), WIDGETS("WIDGETS"), SETTINGS("SETTINGS"), ASSISTANT("AI ASSISTANT"),
     CAMERA("CAMERA"), FLASHLIGHT("FLASHLIGHT"), PERFORMANCE_LAB("PERFORMANCE LAB"), ULTRA_TOGGLE("ULTRA MODE"),
+    CONTROL_CENTRE("CONTROL CENTRE"), NOTIFICATIONS("NOTIFICATIONS"), EDGE("CRIMSON EDGE"),
 }
 
 @Serializable enum class IconGesture(val title: String) { NONE("NONE"), SHORTCUTS("SHORTCUTS"), APP_INFO("APP INFO"), MENU("MENU"), TOGGLE_PIN("PIN / UNPIN") }
@@ -97,7 +98,7 @@ data class IconSettings(
 @Serializable
 data class GestureSettings(
     val swipeUp: GestureAction = GestureAction.DRAWER,
-    val swipeDown: GestureAction = GestureAction.SEARCH,
+    val swipeDown: GestureAction = GestureAction.CONTROL_CENTRE,
     val swipeLeft: GestureAction = GestureAction.WIDGETS,
     val swipeRight: GestureAction = GestureAction.FAVOURITES,
     val doubleTap: GestureAction = GestureAction.ASSISTANT,
@@ -277,6 +278,11 @@ data class LauncherSettings(
     val themeId: String? = null,
     val customThemes: List<SavedTheme> = emptyList(),
     val photos: PhotoSettings = PhotoSettings(),
+    val controlCentre: ControlCentreSettings = ControlCentreSettings(),
+    val notifications: NotificationSettings = NotificationSettings(),
+    val lock: LockSettings = LockSettings(),
+    val charge: ChargeSettings = ChargeSettings(),
+    val edge: EdgeSettings = EdgeSettings(),
     // Local, personal: never exported
     val recents: List<String> = emptyList(),
     val launchCounts: Map<String, Int> = emptyMap(),

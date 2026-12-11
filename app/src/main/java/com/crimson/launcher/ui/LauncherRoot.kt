@@ -95,7 +95,7 @@ import com.crimson.launcher.ui.theme.LocalCrimson
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
-enum class Panel { HOME, DRAWER, COMMAND, DASHBOARD, FAVOURITES, SETTINGS, WIDGETS, LAB, THEME, SEARCH_SETTINGS, BACKUP, GLYPH, PROFILES }
+enum class Panel { HOME, DRAWER, COMMAND, DASHBOARD, FAVOURITES, SETTINGS, WIDGETS, LAB, THEME, SEARCH_SETTINGS, BACKUP, GLYPH, PROFILES, CONTROL, NOTIFICATIONS, EDGE, LOCK_STUDIO, CHARGE }
 
 /** Callbacks into the Activity (things Compose can't do itself). */
 class HostCallbacks(
@@ -152,6 +152,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
         parentPanel = null
         vm.searchQuery.value = ""
         panel = Panel.HOME; menuKey = null; folderId = null; customizeOpen = false; drawerQuery = ""; drawerCategory = null; commandVoice = false; keyboard?.hide()
+        vm.notifFilter.value = null
     }
     fun open(p: Panel) { buzz(); panel = p; drawerFocus = false }
 
@@ -195,6 +196,14 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
         }
     }
 
+    LaunchedEffect(Unit) {
+        vm.panelRequests.collect { name ->
+            parentPanel = null; menuKey = null; folderId = null
+            if (name == "CONTROL") vm.ccOpenLatencyMs.value = -android.os.SystemClock.uptimeMillis()
+            panel = runCatching { Panel.valueOf(name) }.getOrDefault(Panel.HOME)
+        }
+    }
+
     fun gesture(a: GestureAction) {
         when (a) {
             GestureAction.NONE -> Unit
@@ -209,6 +218,9 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
             GestureAction.CAMERA -> { buzz(); if (!SystemActions.camera(context)) vm.toast("NO CAMERA APP FOUND") }
             GestureAction.FLASHLIGHT -> { buzz(); vm.toggleTorch() }
             GestureAction.ULTRA_TOGGLE -> { buzz(); vm.toggleUltra() }
+            GestureAction.CONTROL_CENTRE -> { vm.ccOpenLatencyMs.value = -android.os.SystemClock.uptimeMillis(); open(Panel.CONTROL) }
+            GestureAction.NOTIFICATIONS -> open(Panel.NOTIFICATIONS)
+            GestureAction.EDGE -> open(Panel.EDGE)
         }
     }
 
@@ -292,6 +304,9 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                         with(bg) { draw(clock.floatValue, settings.background, settings.animationIntensity, bgAnimate, c.accent) }
                     }
                 }
+                // Charge dashboard opens itself on power connect only when the user asked for it.
+                val chargingNow = battery?.charging == true
+                LaunchedEffect(chargingNow) { if (chargingNow && settings.charge.autoOpen && panel == Panel.HOME && resumed && !ultra) panel = Panel.CHARGE }
                 // Empty-space layer: double tap + long press (behind content, so icons keep their own gestures).
                 if (!ultra) Box(
                     Modifier
@@ -336,6 +351,10 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                             openFolder = { buzz(); folderId = it },
                             iconGestures = ::iconGestures,
                         ),
+                    )
+                    if (settings.edge.enabled && settings.edge.showHandle && panel == Panel.HOME) com.crimson.launcher.ui.edge.EdgeHandle(
+                        settings.edge.side, { open(Panel.EDGE) },
+                        Modifier.align(if (settings.edge.side == com.crimson.launcher.domain.EdgeSide.RIGHT) Alignment.CenterEnd else Alignment.CenterStart),
                     )
                 }
 
@@ -400,6 +419,104 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                 AnimatedVisibility(panel == Panel.DASHBOARD, enter = enter(SwipeDirection.LEFT), exit = exit(SwipeDirection.LEFT)) {
                     DashboardScreen(battery, memory, storage, network, powerSave, vm.device, batteryHistory, memoryHistory, onClose = { goHome() })
                 }
+                if (!ultra) AnimatedVisibility(panel == Panel.CONTROL || panel == Panel.NOTIFICATIONS, enter = enter(SwipeDirection.DOWN), exit = exit(SwipeDirection.DOWN)) {
+                    val states by vm.controlStates.collectAsStateWithLifecycle()
+                    val notifs by vm.notifications.collectAsStateWithLifecycle()
+                    val notifFilter by vm.notifFilter.collectAsStateWithLifecycle()
+                    val listenerOn by com.crimson.launcher.notifications.NotificationState.connected.collectAsStateWithLifecycle()
+                    LaunchedEffect(states) {
+                        val v = vm.ccOpenLatencyMs.value
+                        if (states != null && v < 0) vm.ccOpenLatencyMs.value = android.os.SystemClock.uptimeMillis() + v
+                    }
+                    var notifPrefs by remember { mutableStateOf(false) }
+                    val byPkg = remember(allByKey) { allByKey.values.filter { !it.isWork }.associateBy { it.packageName } }
+                    val notifActions = com.crimson.launcher.ui.control.NotificationActions(
+                        enable = { vm.updateSettings { it.copy(notifications = it.notifications.copy(dashboard = true)) } },
+                        grantAccess = { SystemActions.notificationAccessSettings(context) },
+                        open = { n -> if (!com.crimson.launcher.notifications.NotificationState.open(n)) vm.toast("THE APP DID NOT PROVIDE AN ACTION") },
+                        dismiss = { n -> com.crimson.launcher.notifications.NotificationState.dismiss(n.key) },
+                        clearAll = { list -> com.crimson.launcher.notifications.NotificationState.clearAll(list.filter { it.clearable }.map { it.key }) },
+                        action = { act, reply -> if (!com.crimson.launcher.notifications.NotificationState.runAction(context, act, reply)) vm.toast("THAT ACTION IS NO LONGER AVAILABLE") else if (reply != null) vm.toast("REPLY SENT") },
+                        setRule = { pkg, cat -> vm.updateSettings { s -> s.copy(notifications = s.notifications.copy(rules = if (cat == null) s.notifications.rules - pkg else s.notifications.rules + (pkg to cat))) } },
+                        settings = { notifPrefs = true },
+                    )
+                    val dashboard: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+                        with(com.crimson.launcher.ui.control.NotificationDashboardScope) {
+                            Dashboard(notifs, settings.notifications, listenerOn, byPkg, settings.iconStyle, notifActions, initialFilter = notifFilter)
+                        }
+                    }
+                    com.crimson.launcher.ui.control.ControlCentreScreen(
+                        settings = if (panel == Panel.NOTIFICATIONS) settings.copy(controlCentre = settings.controlCentre.copy(collapsed = settings.controlCentre.collapsed + "controls" + "sliders" + "media", showNotifications = true)) else settings,
+                        states = states, now = now, batteryPercent = battery?.percent, charging = battery?.charging == true,
+                        media = media, glyphAvailable = com.crimson.launcher.glyph.GlyphSupport.available(context) && power.glyph,
+                        a = com.crimson.launcher.ui.control.ControlCentreActions(
+                            refresh = vm::refreshControls,
+                            tap = { id ->
+                                buzz()
+                                when (id) {
+                                    com.crimson.launcher.domain.ControlId.CAMERA -> { if (!SystemActions.camera(context)) vm.toast("NO CAMERA APP FOUND") }
+                                    com.crimson.launcher.domain.ControlId.CALCULATOR -> { if (!SystemActions.calculator(context)) vm.toast("NO CALCULATOR FOUND") }
+                                    com.crimson.launcher.domain.ControlId.ASSISTANT -> vm.launchAssistant()
+                                    com.crimson.launcher.domain.ControlId.GLYPH -> { parentPanel = null; panel = Panel.GLYPH }
+                                    else -> vm.controlTap(id)
+                                }
+                            },
+                            longPress = { id -> vm.controls.open(vm.controls.intentFor(id)) },
+                            setBrightness = vm::setBrightness, setVolume = vm::setVolume,
+                            grantWriteSettings = { vm.controls.open(vm.controls.writeSettingsIntent()) },
+                            update = { t -> vm.updateSettings { it.copy(controlCentre = t(it.controlCentre)) } },
+                            media = com.crimson.launcher.ui.control.MediaActions(
+                                play = { com.crimson.launcher.notifications.NotificationState.play() }, pause = { com.crimson.launcher.notifications.NotificationState.pause() }, next = { com.crimson.launcher.notifications.NotificationState.next() }, prev = { com.crimson.launcher.notifications.NotificationState.previous() },
+                                outputs = { vm.controls.open(vm.controls.intentFor(com.crimson.launcher.domain.ControlId.MEDIA_OUTPUT)) },
+                            ),
+                            close = { goHome() },
+                        ),
+                        notifications = dashboard,
+                    )
+                    if (notifPrefs) com.crimson.launcher.ui.control.NotificationPrefsSheet(settings.notifications, { t -> vm.updateSettings { it.copy(notifications = t(it.notifications)) } }) { notifPrefs = false }
+                }
+                AnimatedVisibility(panel == Panel.LOCK_STUDIO, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) {
+                    com.crimson.launcher.ui.lock.LockStudioScreen(
+                        settings, now, battery?.percent, battery?.charging == true, counts.values.sum(), media?.title,
+                        com.crimson.launcher.ui.lock.LockStudioActions(
+                            update = { t -> vm.updateSettings { it.copy(lock = t(it.lock)) } },
+                            setLockWallpaper = { id -> vm.setLockWallpaper(id) },
+                            openCompanion = { runCatching { context.startActivity(android.content.Intent(context, com.crimson.launcher.lock.CompanionClockActivity::class.java)) } },
+                            close = { if (parentPanel != null) { panel = parentPanel!!; parentPanel = null } else goHome() },
+                        ),
+                    )
+                }
+                AnimatedVisibility(panel == Panel.CHARGE, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) {
+                    com.crimson.launcher.ui.charge.ChargeScreen(
+                        settings, battery, batteryHistory, now, powerSave = powerSave || !power.decorative,
+                        glyphAvailable = com.crimson.launcher.glyph.GlyphSupport.available(context) && power.glyph,
+                        a = com.crimson.launcher.ui.charge.ChargeActions(
+                            update = { t -> vm.updateSettings { it.copy(charge = t(it.charge)) } },
+                            openScreenSaverSettings = { if (!SystemActions.open(context, android.content.Intent(android.provider.Settings.ACTION_DREAM_SETTINGS))) vm.toast("SCREEN SAVER SETTINGS NOT AVAILABLE") },
+                            close = { if (parentPanel != null) { panel = parentPanel!!; parentPanel = null } else goHome() },
+                        ),
+                    )
+                }
+                if (!ultra) AnimatedVisibility(panel == Panel.EDGE, enter = enter(if (settings.edge.side == com.crimson.launcher.domain.EdgeSide.RIGHT) SwipeDirection.LEFT else SwipeDirection.RIGHT), exit = exit(if (settings.edge.side == com.crimson.launcher.domain.EdgeSide.RIGHT) SwipeDirection.LEFT else SwipeDirection.RIGHT)) {
+                    val contacts by androidx.compose.runtime.produceState(emptyList<com.crimson.launcher.ui.edge.EdgeContact>(), settings.edge.showContacts) {
+                        value = if (settings.edge.showContacts) vm.starredContacts() else emptyList()
+                    }
+                    val edgeApps = remember(settings.favorites, settings.dock, allByKey) { (settings.dock.orEmpty() + settings.favorites).mapNotNull { allByKey[it] }.distinct() }
+                    val hasContacts = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    com.crimson.launcher.ui.edge.EdgeScreen(settings, edgeApps, contacts, torchOn, com.crimson.launcher.ui.edge.EdgeActions(
+                        launch = { launch(it) },
+                        call = { p -> SystemActions.open(context, android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + p.number))) },
+                        allowContacts = if (hasContacts) null else ({ parentPanel = null; panel = Panel.SEARCH_SETTINGS }),
+                        torch = { vm.toggleTorch() },
+                        calculator = { if (!SystemActions.calculator(context)) vm.toast("NO CALCULATOR FOUND") },
+                        camera = { if (!SystemActions.camera(context)) vm.toast("NO CAMERA APP FOUND") },
+                        search = { panel = Panel.COMMAND },
+                        controlCentre = { panel = Panel.CONTROL },
+                        command = { q -> vm.suggest(q).firstOrNull()?.let { execute(it.action) } ?: vm.toast("NO COMMAND MATCHED") },
+                        power = { m -> vm.setPowerMode(m) },
+                        close = { goHome() },
+                    ))
+                }
                 AnimatedVisibility(panel == Panel.FAVOURITES, enter = enter(SwipeDirection.RIGHT), exit = exit(SwipeDirection.RIGHT)) {
                     val favs = remember(settings.favorites, allByKey) { settings.favorites.mapNotNull { allByKey[it] } }
                     FavouritesScreen(
@@ -446,6 +563,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                             unhide = { k -> vm.setOverride(k) { it.copy(hidden = false) } },
                             openPerformanceLab = { sub(Panel.LAB, extraPanels.lab != null) },
                             openThemeStudio = { sub(Panel.THEME, extraPanels.theme != null) },
+                            openPanel = { name -> parentPanel = Panel.SETTINGS; panel = Panel.valueOf(name) },
                             openSearchSettings = { sub(Panel.SEARCH_SETTINGS, extraPanels.searchSettings != null) },
                             openBackup = { sub(Panel.BACKUP, extraPanels.backup != null) },
                             openGlyph = { sub(Panel.GLYPH, extraPanels.glyph != null) },

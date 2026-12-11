@@ -24,6 +24,12 @@ import com.crimson.launcher.ui.LauncherRoot
  * user's default-home selection and the HOME/LAUNCHER intent filters are unchanged.
  */
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val ACTION_PANEL = "com.crimson.launcher.action.OPEN_PANEL"
+        const val EXTRA_PANEL = "panel"
+        val OPENABLE = setOf("CONTROL", "NOTIFICATIONS", "EDGE", "LOCK_STUDIO", "CHARGE")
+    }
+
     private val vm: LauncherViewModel by viewModels()
     private var highRefreshModeId = 0
     private var startMark = 0L
@@ -68,6 +74,8 @@ class MainActivity : ComponentActivity() {
             // Home button pressed while the launcher is already in front: return to the home panel.
             intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME) -> vm.goHome()
             intent?.action == Intent.ACTION_ASSIST || intent?.action == Assistants.ACTION_CRIMSON_ASSIST -> vm.requestAssist()
+            // Only Crimson's own panels can be requested; anything else is ignored.
+            intent?.action == ACTION_PANEL -> intent.getStringExtra(EXTRA_PANEL)?.takeIf { it in OPENABLE }?.let { vm.requestPanel(it) }
         }
     }
 

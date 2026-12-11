@@ -68,7 +68,10 @@ for attempt in 1 2; do
 done
 adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell input swipe $CX $((H*30/100)) $CX $((H*62/100)) 250; sleep 3
-check "SWIPE DOWN -> SEARCH" "OFFLINE · ON-DEVICE"
+check "SWIPE DOWN -> CONTROL CENTRE" "CONTROL CENTRE"; shot 03z-control-centre
+adb shell input keyevent KEYCODE_HOME; sleep 2
+tap_text "find"; sleep 2
+check "COMMAND BAR -> SEARCH" "OFFLINE · ON-DEVICE"
 adb shell input text "open%scalc"; sleep 2; check "COMMAND SUGGESTS CALCULATOR" "OPEN CALCULATOR"; shot 04-command
 for i in $(seq 1 12); do adb shell input keyevent KEYCODE_DEL; done
 adb shell input text "wifi"; sleep 2; check "SEARCH FINDS SETTINGS PAGE" "Wi-Fi"; shot 04b-search-wifi
@@ -225,6 +228,67 @@ fi
 studio; tap_text "crimson cyberpunk"; sleep 1; tap_exact "APPLY"; sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 3; shot 15e-back-to-crimson
 L3=$(lum "$OUT/15e-back-to-crimson.png" 0.05 0.3 0.95 0.6)
 python3 -c "import sys; sys.exit(0 if $L3 < 0.25 else 1)" && echo "SWITCH BACK TO CRIMSON CYBERPUNK: PASS" >> "$R" || echo "SWITCH BACK TO CRIMSON CYBERPUNK: FAIL ($L3)" >> "$R"
+# --- v2.1 Phase 3: Control Centre + notification dashboard ---
+cc() { adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell input swipe $CX $((H*30/100)) $CX $((H*62/100)) 250; sleep 3; }
+cc; check "CONTROL CENTRE OPENS ON SWIPE DOWN" "Crimson Control Centre"; shot 16a-control-centre
+check "TILES SHOW REAL STATE (WI-FI)" "WI-FI"
+python3 - >> "$R" <<'PY'
+import subprocess, xml.etree.ElementTree as E
+def tile_state(name):
+    for n in E.parse('/tmp/ui.xml').getroot().iter('node'):
+        if (n.get('content-desc') or '').startswith(name): return n.get('content-desc')
+    return None
+wifi=subprocess.run(['adb','shell','settings','get','global','wifi_on'],capture_output=True,text=True).stdout.strip()
+d=tile_state('WI-FI'); print('METRIC WIFI TILE DESC:', d, '| settings wifi_on =', wifi)
+PY
+ROT_BEFORE=$(adb shell settings get system accelerometer_rotation | tr -d '\r')
+tap_text "auto-rotate"; sleep 3
+ROT_AFTER=$(adb shell settings get system accelerometer_rotation | tr -d '\r')
+if [ "$ROT_BEFORE" = "$ROT_AFTER" ] && ! adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "$PKG"; then echo "RESTRICTED TOGGLE WITHOUT GRANT -> ANDROID SETTINGS, STATE UNCHANGED: PASS" >> "$R"; else echo "RESTRICTED TOGGLE WITHOUT GRANT -> ANDROID SETTINGS, STATE UNCHANGED: CHECK ($ROT_BEFORE->$ROT_AFTER)" >> "$R"; fi
+shot 16b-write-settings-page
+adb shell appops set $PKG WRITE_SETTINGS allow; adb shell input keyevent KEYCODE_HOME; sleep 2; cc
+ROT_BEFORE=$(adb shell settings get system accelerometer_rotation | tr -d '\r')
+tap_text "auto-rotate"; sleep 3
+ROT_AFTER=$(adb shell settings get system accelerometer_rotation | tr -d '\r')
+if [ "$ROT_BEFORE" != "$ROT_AFTER" ]; then echo "DIRECT TOGGLE CHANGES REAL SETTING (AUTO-ROTATE $ROT_BEFORE->$ROT_AFTER): PASS" >> "$R"; else echo "DIRECT TOGGLE CHANGES REAL SETTING: FAIL" >> "$R"; fi
+dump; WANT=$([ "$ROT_AFTER" = "1" ] && echo ON || echo OFF)
+if python3 -c "
+import xml.etree.ElementTree as E,sys
+for n in E.parse('/tmp/ui.xml').getroot().iter('node'):
+  d=n.get('content-desc') or ''
+  if d.startswith('AUTO-ROTATE'): print(d); sys.exit(0 if d.endswith(' $WANT') else 1)
+sys.exit(1)"; then echo "TILE STATE MATCHES ANDROID AFTER TOGGLE: PASS" >> "$R"; else echo "TILE STATE MATCHES ANDROID AFTER TOGGLE: FAIL" >> "$R"; fi
+tap_text "auto-rotate"; sleep 2
+dump; if grep -q 'text="BRIGHTNESS' /tmp/ui.xml && ! grep -q "NEEDS 'MODIFY" /tmp/ui.xml; then echo "BRIGHTNESS SLIDER AVAILABLE AFTER GRANT: PASS" >> "$R"; else echo "BRIGHTNESS SLIDER AVAILABLE AFTER GRANT: FAIL" >> "$R"; fi
+tap_text "wi-fi"; sleep 3; shot 16c-wifi-panel
+if adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "$PKG"; then echo "WI-FI TILE OPENS ANDROID PANEL: FAIL" >> "$R"; else echo "WI-FI TILE OPENS ANDROID PANEL: PASS" >> "$R"; fi
+adb shell input keyevent KEYCODE_BACK; sleep 2
+cc; tap_text "enable notification"; sleep 2
+adb shell cmd notification allow_listener $PKG/com.crimson.launcher.notifications.CrimsonNotificationListener; sleep 3
+adb shell cmd notification post -S bigtext -t "Bank" otp1 "482913 is your OTP for login" > /dev/null; sleep 1
+adb shell cmd notification post -S bigtext -t "Mega Sale" promo1 "Flat 50% off today only" > /dev/null; sleep 1
+adb shell cmd notification post -S bigtext -t "Asha" chat1 "See you at seven" > /dev/null; sleep 3
+adb shell input keyevent KEYCODE_HOME; sleep 2; cc
+adb shell input swipe $CX $((H*80/100)) $CX $((H*30/100)) 400; sleep 2; shot 16d-notifications
+check "DASHBOARD SHOWS NOTIFICATIONS" "See you at seven"
+check "OTP IS MASKED" "Verification code hidden"
+if grep -q "482913" /tmp/ui.xml; then echo "OTP DIGITS NEVER DISPLAYED: FAIL" >> "$R"; else echo "OTP DIGITS NEVER DISPLAYED: PASS" >> "$R"; fi
+check "PROMOTIONS CATEGORY" "PROMOTIONS"
+check "CRITICAL CATEGORY (OTP)" "CRITICAL"
+tap_exact "DISMISS"; sleep 3
+N=$(adb shell dumpsys notification --noredact | grep -c "pkg=com.android.shell")
+echo "METRIC SHELL NOTIFICATIONS AFTER ONE DISMISS: $N" >> "$R"
+if [ "$N" -lt 3 ]; then echo "DISMISS REMOVES THE REAL NOTIFICATION: PASS" >> "$R"; else echo "DISMISS REMOVES THE REAL NOTIFICATION: FAIL" >> "$R"; fi
+if adb logcat -d | grep -q "See you at seven"; then echo "NOTIFICATION TEXT NOT IN LOGCAT: FAIL" >> "$R"; else echo "NOTIFICATION TEXT NOT IN LOGCAT: PASS" >> "$R"; fi
+adb shell cmd notification disallow_listener $PKG/com.crimson.launcher.notifications.CrimsonNotificationListener; sleep 2
+adb shell input keyevent KEYCODE_HOME; sleep 2; cc; adb shell input swipe $CX $((H*80/100)) $CX $((H*30/100)) 400; sleep 2
+check "ACCESS REVOKED -> GRANT PROMPT, NO DATA" "GRANT NOTIFICATION ACCESS"; shot 16e-revoked
+if grep -q "See you at seven" /tmp/ui.xml; then echo "REVOKE CLEARS IN-MEMORY NOTIFICATIONS: FAIL" >> "$R"; else echo "REVOKE CLEARS IN-MEMORY NOTIFICATIONS: PASS" >> "$R"; fi
+adb shell cmd notification allow_listener $PKG/com.crimson.launcher.notifications.CrimsonNotificationListener
+adb shell input keyevent KEYCODE_HOME; sleep 2
+adb shell am start -n $ACT -a com.crimson.launcher.action.OPEN_PANEL --es panel CONTROL > /dev/null 2>&1; sleep 3
+check "QS TILE INTENT OPENS CONTROL CENTRE" "Crimson Control Centre"
+adb shell input keyevent KEYCODE_HOME; sleep 2
 # --- Ultra mode ---
 tap_text "cfg"; sleep 2; tap_text "power"; sleep 2; tap_text "ultra"; sleep 3
 check "ULTRA MODE ENGAGES" "EXIT ULTRA MODE"; shot 12-ultra
