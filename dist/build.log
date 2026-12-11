@@ -33,91 +33,31 @@ Daemon will be stopped at the end of the build
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
-> Task :app:compressDebugAssets
-> Task :app:desugarDebugFileDependencies
-> Task :app:mergeDebugJniLibFolders
-> Task :app:checkDebugDuplicateClasses
 > Task :app:processDebugManifestForPackage
-> Task :app:mergeDebugNativeLibs
+> Task :app:compressDebugAssets
 > Task :app:processDebugResources
-> Task :app:mergeExtDexDebug
-> Task :app:mergeLibDexDebug
-
-> Task :app:stripDebugDebugSymbols
-Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so.
-
-> Task :app:validateSigningDebug
-> Task :app:writeDebugAppMetadata
-> Task :app:writeDebugSigningConfigVersions
-> Task :app:preDevBuild UP-TO-DATE
-> Task :app:mergeDevJniLibFolders
-> Task :app:mergeDevNativeLibs
-> Task :app:buildKotlinToolingMetadata
-> Task :app:generateDevBuildConfig
-
-> Task :app:stripDevDebugSymbols
-Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so.
-
-> Task :app:checkDevDuplicateClasses
-> Task :app:checkDevAarMetadata
-> Task :app:generateDevResValues
-> Task :app:extractDevNativeSymbolTables
-> Task :app:mapDevSourceSetPaths
-> Task :app:mergeDevNativeDebugMetadata NO-SOURCE
-> Task :app:generateDevResources
-> Task :app:packageDevResources
-> Task :app:createDevCompatibleScreenManifests
-> Task :app:parseDevLocalResources
-> Task :app:extractDeepLinksDev FROM-CACHE
-> Task :app:processDevMainManifest
-> Task :app:processDevManifest
-> Task :app:javaPreCompileDev FROM-CACHE
-> Task :app:processDevManifestForPackage
-> Task :app:mergeDevArtProfile
-> Task :app:extractProguardFiles
-> Task :app:mergeDevResources
-> Task :app:mergeDevStartupProfile
-> Task :app:mergeDevShaders
-> Task :app:compileDevShaders NO-SOURCE
-> Task :app:generateDevAssets UP-TO-DATE
-> Task :app:mergeDevAssets
-> Task :app:compressDevAssets
-> Task :app:extractDevVersionControlInfo
-> Task :app:collectDevDependencies
-> Task :app:sdkDevDependencyData
-> Task :app:validateSigningDev
-> Task :app:writeDevAppMetadata
-> Task :app:writeDevSigningConfigVersions
-> Task :app:processDevResources
-> Task :app:optimizeDevResources
+> Task :app:checkDebugDuplicateClasses
+> Task :app:desugarDebugFileDependencies
 > Task :app:compileDebugKotlin
-> Task :app:compileDevKotlin
-> Task :app:compileDevJavaWithJavac
-> Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToCompileJar
-> Task :app:processDebugJavaRes
-> Task :app:bundleDebugClassesToRuntimeJar
-> Task :app:compileDebugUnitTestKotlin
-> Task :app:dexBuilderDebug
-> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
-> Task :app:processDebugUnitTestJavaRes
-> Task :app:testDebugUnitTest
-> Task :app:mergeDebugGlobalSynthetics
-> Task :app:mergeDevGeneratedProguardFiles
-> Task :app:processDevJavaRes
-> Task :app:mergeProjectDexDebug
-> Task :app:mergeDebugJavaResource
-> Task :app:mergeDevJavaResource
-> Task :app:expandDevArtProfileWildcards
-> Task :app:packageDebug
-> Task :app:createDebugApkListingFileRedirect
-> Task :app:assembleDebug
-> Task :app:minifyDevWithR8
-> Task :app:compileDevArtProfile
-> Task :app:packageDev
-> Task :app:createDevApkListingFileRedirect
-> Task :app:assembleDev
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1796952092194.json
+e: file:///home/runner/work/demo/demo/app/src/main/java/com/crimson/launcher/ui/profiles/ProfilesScreen.kt:124:99 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'com.crimson.launcher.domain.AppCategory?'.
+e: file:///home/runner/work/demo/demo/app/src/main/java/com/crimson/launcher/ui/profiles/ProfilesScreen.kt:124:151 Argument type mismatch: actual type is 'kotlin.collections.List<com.crimson.launcher.domain.AppCategory?>', but 'kotlin.collections.List<com.crimson.launcher.domain.AppCategory>?' was expected.
 
-BUILD SUCCESSFUL in 3m 35s
-87 actionable tasks: 84 executed, 3 from cache
+> Task :app:compileDebugKotlin FAILED
+> Task :app:mergeExtDexDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796953028556.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1m
+23 actionable tasks: 22 executed, 1 from cache
