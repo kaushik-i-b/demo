@@ -134,6 +134,8 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
     var folderId by rememberSaveable { mutableStateOf<String?>(null) }
     var customizeOpen by rememberSaveable { mutableStateOf(false) }
     var commandVoice by remember { mutableStateOf(false) }
+    /** Sub-panels opened from Settings return to Settings on back/close. */
+    var parentPanel by rememberSaveable { mutableStateOf<Panel?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
 
     val allByKey = remember(allApps) { allApps.associateBy { it.key } }
@@ -146,6 +148,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
 
     fun buzz() { if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     fun goHome() {
+        parentPanel = null
         panel = Panel.HOME; menuKey = null; folderId = null; customizeOpen = false; drawerQuery = ""; drawerCategory = null; commandVoice = false; keyboard?.hide()
     }
     fun open(p: Panel) { buzz(); panel = p; drawerFocus = false }
@@ -234,6 +237,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
             menuKey != null -> menuKey = null
             folderId != null -> folderId = null
             customizeOpen -> customizeOpen = false
+            parentPanel != null && panel != Panel.SETTINGS && panel != Panel.HOME -> { panel = parentPanel!!; parentPanel = null }
             panel != Panel.HOME -> goHome()
             else -> Unit // Home is the root: never exit the launcher.
         }
@@ -354,15 +358,15 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                     )
                 }
                 extraPanels.widgets?.let { w -> AnimatedVisibility(panel == Panel.WIDGETS, enter = enter(SwipeDirection.LEFT), exit = exit(SwipeDirection.LEFT)) { w { goHome() } } }
-                extraPanels.lab?.let { w -> AnimatedVisibility(panel == Panel.LAB, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) { w { goHome() } } }
-                extraPanels.theme?.let { w -> AnimatedVisibility(panel == Panel.THEME, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) { w { panel = Panel.SETTINGS } } }
-                extraPanels.searchSettings?.let { w -> AnimatedVisibility(panel == Panel.SEARCH_SETTINGS, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) { w { panel = Panel.SETTINGS } } }
-                extraPanels.backup?.let { w -> AnimatedVisibility(panel == Panel.BACKUP, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) { w { panel = Panel.SETTINGS } } }
-                extraPanels.glyph?.let { w -> AnimatedVisibility(panel == Panel.GLYPH, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) { w { panel = Panel.SETTINGS } } }
-                extraPanels.profiles?.let { w -> AnimatedVisibility(panel == Panel.PROFILES, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) { w { panel = Panel.SETTINGS } } }
+                extraPanels.lab?.let { w -> AnimatedVisibility(panel == Panel.LAB, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) { w { if (parentPanel != null) { panel = parentPanel!!; parentPanel = null } else goHome() } } }
+                extraPanels.theme?.let { w -> AnimatedVisibility(panel == Panel.THEME, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) { w { parentPanel = null; panel = Panel.SETTINGS } } }
+                extraPanels.searchSettings?.let { w -> AnimatedVisibility(panel == Panel.SEARCH_SETTINGS, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) { w { parentPanel = null; panel = Panel.SETTINGS } } }
+                extraPanels.backup?.let { w -> AnimatedVisibility(panel == Panel.BACKUP, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) { w { parentPanel = null; panel = Panel.SETTINGS } } }
+                extraPanels.glyph?.let { w -> AnimatedVisibility(panel == Panel.GLYPH, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) { w { parentPanel = null; panel = Panel.SETTINGS } } }
+                extraPanels.profiles?.let { w -> AnimatedVisibility(panel == Panel.PROFILES, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) { w { parentPanel = null; panel = Panel.SETTINGS } } }
 
                 AnimatedVisibility(panel == Panel.SETTINGS, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) {
-                    fun sub(p: Panel, available: Boolean) { if (available) panel = p else vm.toast("NOT AVAILABLE IN THIS BUILD") }
+                    fun sub(p: Panel, available: Boolean) { if (available) { parentPanel = Panel.SETTINGS; panel = p } else vm.toast("NOT AVAILABLE IN THIS BUILD") }
                     val data = SettingsData(
                         dockApps = settings.dock.orEmpty().mapNotNull { allByKey[it] },
                         suggestedDock = vm.dockSuggestions(settings).mapNotNull { allByKey[it] },

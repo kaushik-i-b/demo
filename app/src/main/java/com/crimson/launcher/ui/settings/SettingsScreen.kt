@@ -107,6 +107,9 @@ class SettingsData(
     val power: PowerState,
 )
 
+/** Remembered across sub-panel trips (Lab, Profiles, …) within the session. */
+private object TabMemory { var last: Tab = Tab.LOOK }
+
 private enum class Tab(val title: String) { LOOK("LOOK"), ICONS("ICONS"), HOME("HOME"), GESTURES("GESTURES"), POWER("POWER"), AI("AI"), SYSTEM("SYSTEM") }
 
 @Composable
@@ -119,11 +122,11 @@ fun SettingsScreen(
 ) {
     val c = LocalCrimson.current
     val u = actions.update
-    var tab by rememberSaveable { mutableStateOf(Tab.LOOK) }
+    var tab by rememberSaveable { mutableStateOf(TabMemory.last) }
     PanelSurface(alpha = 0.98f) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp)) {
             PanelHeader("CONFIGURATION", "CFG//", onClose)
-            ChoiceRow(Tab.entries, tab, { it.title }, { tab = it })
+            ChoiceRow(Tab.entries, tab, { it.title }, { tab = it; TabMemory.last = it })
             Spacer(Modifier.height(8.dp))
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 when (tab) {
