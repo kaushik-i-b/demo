@@ -1,0 +1,242 @@
+package com.crimson.launcher.domain
+
+import kotlinx.serialization.Serializable
+
+/**
+ * The whole launcher configuration. Persisted as versioned JSON (DataStore) and used
+ * directly for backup / theme export. Every field has a default so older JSON keeps loading.
+ */
+const val CONFIG_SCHEMA = 2
+
+@Serializable
+enum class ThemePreset(val title: String, val argb: Long) {
+    CRIMSON("CRIMSON RED", 0xFFFF003C),
+    CYAN("NEURAL CYAN", 0xFF00E5FF),
+    BLUE("PLASMA BLUE", 0xFF2E7BFF),
+    MATRIX("MATRIX GREEN", 0xFF19FF6A),
+    VIOLET("QUANTUM VIOLET", 0xFFA855FF),
+    AMBER("REACTOR AMBER", 0xFFFFA000),
+    MONO("NOTHING MONO", 0xFFF2F2F2),
+    CUSTOM("CUSTOM", 0xFFFF003C),
+}
+
+/** Complete look presets (Theme Studio). Applying one sets several fields at once. */
+@Serializable
+enum class VisualStyle(val title: String) {
+    CRIMSON_CYBERPUNK("CRIMSON CYBERPUNK"),
+    STEALTH_OLED("STEALTH OLED"),
+    GLYPH_MATRIX("GLYPH MATRIX"),
+    CYBER_HUD("CYBER HUD"),
+    MINIMAL_MONO("MINIMAL MONO"),
+    ORIGINAL_ANDROID("ORIGINAL ANDROID"),
+    CUSTOM("CUSTOM"),
+}
+
+@Serializable enum class IconStyle(val title: String) { NEON("NEON"), STEALTH("STEALTH"), HUD("CYBER HUD"), GLYPH("GLYPH PIXEL"), ORIGINAL("ORIGINAL") }
+@Serializable enum class IconShape(val title: String) { CHAMFER("CHAMFER"), SQUARE("SQUARE"), ROUNDED("ROUNDED"), CIRCLE("CIRCLE"), NONE("NONE") }
+@Serializable enum class IconBackground(val title: String) { TILE("TILE"), BLACK("BLACK"), ACCENT("ACCENT DIM"), NONE("NONE") }
+@Serializable enum class BackgroundMode(val title: String) { STATIC("AMOLED"), GRID("STATIC GRID"), HUD("MINIMAL HUD"), FULL("FULL CYBER") }
+@Serializable enum class WallpaperMode(val title: String) { CRIMSON("CRIMSON"), SYSTEM("SYSTEM WALLPAPER") }
+@Serializable enum class Typography(val title: String) { TECH("TECH"), DOT("DOT MATRIX"), CLEAN("CLEAN") }
+@Serializable enum class ClockStyle(val title: String) { HUD("HUD RING"), DOT("DOT MATRIX"), MINIMAL("MINIMAL") }
+@Serializable enum class PowerMode(val title: String) { PERFORMANCE("PERFORMANCE"), BALANCED("BALANCED"), SAVER("SAVER"), ULTRA("ULTRA") }
+
+@Serializable
+enum class GestureAction(val title: String) {
+    NONE("NONE"), SEARCH("SEARCH / COMMAND"), DRAWER("APP DRAWER"), DASHBOARD("DASHBOARD"),
+    FAVOURITES("FAVOURITES"), WIDGETS("WIDGETS"), SETTINGS("SETTINGS"), ASSISTANT("AI ASSISTANT"),
+    CAMERA("CAMERA"), FLASHLIGHT("FLASHLIGHT"), PERFORMANCE_LAB("PERFORMANCE LAB"), ULTRA_TOGGLE("ULTRA MODE"),
+}
+
+@Serializable enum class IconGesture(val title: String) { NONE("NONE"), SHORTCUTS("SHORTCUTS"), APP_INFO("APP INFO"), MENU("MENU"), TOGGLE_PIN("PIN / UNPIN") }
+
+@Serializable
+enum class AssistantProvider(val title: String, val packageName: String?) {
+    CHATGPT("CHATGPT", "com.openai.chatgpt"),
+    GEMINI("GEMINI", "com.google.android.apps.bard"),
+    CLAUDE("CLAUDE", "com.anthropic.claude"),
+    PERPLEXITY("PERPLEXITY", "ai.perplexity.app.android"),
+    CRIMSON_LOCAL("CRIMSON LOCAL", null),
+    ANDROID_DEFAULT("ANDROID ASSISTANT", null),
+}
+
+@Serializable
+data class PowerSettings(
+    val mode: PowerMode = PowerMode.BALANCED,
+    /** 0 = off, else battery % at or below which Ultra activates automatically. */
+    val autoUltraAt: Int = 0,
+    val restoreOnCharge: Boolean = true,
+    /** Mode to return to after an automatic Ultra activation. */
+    val modeBeforeAuto: PowerMode? = null,
+    /** null = not chosen yet; resolved from defaults (phone, messages, contacts, WhatsApp, settings). */
+    val essentialApps: List<String>? = null,
+    val followSystemSaver: Boolean = true,
+    /** Set when the user leaves auto-Ultra while still below the threshold; cleared on charge. */
+    val autoSuppressed: Boolean = false,
+    /** Mode to return to when Ultra is switched off. */
+    val lastMode: PowerMode = PowerMode.BALANCED,
+)
+
+@Serializable
+data class IconSettings(
+    val shape: IconShape = IconShape.CHAMFER,
+    val cornerPercent: Int = 20,
+    val outlineDp: Float = 1f,
+    val background: IconBackground = IconBackground.TILE,
+    /** null = follow theme accent. */
+    val accentHue: Float? = null,
+    val showLabels: Boolean = true,
+    val labelSize: Float = 11.5f,
+    val rowSpacingDp: Int = 6,
+    /** Package of an installed ADW/Nova-format icon pack, used by the ORIGINAL style. */
+    val iconPack: String? = null,
+    val notificationDots: Boolean = true,
+    val contextBadges: Boolean = true,
+)
+
+@Serializable
+data class GestureSettings(
+    val swipeUp: GestureAction = GestureAction.DRAWER,
+    val swipeDown: GestureAction = GestureAction.SEARCH,
+    val swipeLeft: GestureAction = GestureAction.WIDGETS,
+    val swipeRight: GestureAction = GestureAction.FAVOURITES,
+    val doubleTap: GestureAction = GestureAction.ASSISTANT,
+    val iconSwipeUp: IconGesture = IconGesture.SHORTCUTS,
+    val iconSwipeDown: IconGesture = IconGesture.APP_INFO,
+    val iconDoubleTap: IconGesture = IconGesture.NONE,
+)
+
+@Serializable data class Folder(val id: String, val name: String, val apps: List<String> = emptyList())
+
+@Serializable data class AppOverride(val alias: String? = null, val hidden: Boolean = false, val packIcon: String? = null)
+
+@Serializable
+data class SearchSettings(
+    val apps: Boolean = true,
+    val shortcuts: Boolean = true,
+    val settings: Boolean = true,
+    val commands: Boolean = true,
+    val contacts: Boolean = false,
+    val media: Boolean = false,
+    val documents: Boolean = false,
+    val calendar: Boolean = false,
+    val history: Boolean = true,
+    /** SAF tree URIs the user granted for document search. */
+    val documentTrees: List<String> = emptyList(),
+    /** Heavy (re)indexing only while charging. */
+    val indexOnlyWhileCharging: Boolean = true,
+)
+
+@Serializable
+data class AiSettings(
+    /** Master switch: off = no assistant buttons, no voice, commands keyword-only. */
+    val enabled: Boolean = true,
+    val assistant: AssistantProvider = AssistantProvider.CHATGPT,
+    val voiceEnabled: Boolean = true,
+    val speakReplies: Boolean = false,
+    val preferOfflineRecognition: Boolean = true,
+    val confirmSensitive: Boolean = true,
+)
+
+@Serializable data class GlyphSettings(val enabled: Boolean = true, val buttonOpensAssistant: Boolean = false)
+
+@Serializable
+enum class CrimsonWidget(val title: String) {
+    CLOCK("CYBER CLOCK"), BATTERY("BATTERY HUD"), TEMPERATURE("BATTERY TEMP"), CHARGING("CHARGING"),
+    CALENDAR("CALENDAR"), MEDIA("MEDIA"), SEARCH("AI SEARCH"), SHORTCUTS("APP SHORTCUTS"),
+    SYSTEM("SYSTEM STATUS"), GLYPH("GLYPH CONTROL"), PROFILE("PROFILE SWITCHER"),
+}
+
+/** A placed widget: either a native AppWidget (appWidgetId) or a Crimson widget. */
+@Serializable
+data class WidgetSlot(
+    val id: String,
+    val appWidgetId: Int? = null,
+    val provider: String? = null,
+    val crimson: CrimsonWidget? = null,
+    val spanX: Int = 4,
+    val spanY: Int = 2,
+)
+
+@Serializable data class WidgetPage(val slots: List<WidgetSlot> = emptyList())
+
+@Serializable
+enum class ProfileId(val title: String) {
+    GAMING("GAMING"), PRODUCTIVITY("PRODUCTIVITY"), SLEEP("SLEEP"), TRAVEL("TRAVEL"), PRIVACY("PRIVACY"),
+    ENDURANCE("ENDURANCE"), PERFORMANCE("PERFORMANCE"), MINIMALIST("MINIMALIST"), CUSTOM("CUSTOM"),
+}
+
+/** What a profile changes. null fields = leave unchanged. */
+@Serializable
+data class ProfileSpec(
+    val power: PowerMode? = null,
+    val background: BackgroundMode? = null,
+    val iconStyle: IconStyle? = null,
+    val animatedHud: Boolean? = null,
+    val aiEnabled: Boolean? = null,
+    val searchContacts: Boolean? = null,
+    val searchMedia: Boolean? = null,
+    val glyph: Boolean? = null,
+    val hiddenCategories: List<AppCategory>? = null,
+    val haptics: Boolean? = null,
+)
+
+@Serializable
+data class ProfileSettings(
+    val active: ProfileId? = null,
+    /** User edits per profile; missing = built-in default. */
+    val overrides: Map<ProfileId, ProfileSpec> = emptyMap(),
+    /** Optional event rules. */
+    val chargingProfile: ProfileId? = null,
+    val nightProfile: ProfileId? = null,
+    val nightStartHour: Int = 23,
+    val nightEndHour: Int = 7,
+    val hiddenCategories: List<AppCategory> = emptyList(),
+)
+
+@Serializable
+data class LauncherSettings(
+    val schema: Int = CONFIG_SCHEMA,
+    // Look
+    val visualStyle: VisualStyle = VisualStyle.CRIMSON_CYBERPUNK,
+    val theme: ThemePreset = ThemePreset.CRIMSON,
+    val customHue: Float = 345f,
+    val typography: Typography = Typography.TECH,
+    val clockStyle: ClockStyle = ClockStyle.HUD,
+    val wallpaper: WallpaperMode = WallpaperMode.CRIMSON,
+    val scanlines: Boolean = true,
+    val glow: Float = 1f,
+    // Icons & grid
+    val iconStyle: IconStyle = IconStyle.NEON,
+    val iconScale: Float = 1f,
+    val gridColumns: Int = 4,
+    val icons: IconSettings = IconSettings(),
+    // Motion — static by default (battery first)
+    val animationIntensity: Float = 0.6f,
+    val background: BackgroundMode = BackgroundMode.GRID,
+    val animatedHud: Boolean = false,
+    val reducedMotion: Boolean = false,
+    val haptics: Boolean = true,
+    // Behaviour
+    val gestures: GestureSettings = GestureSettings(),
+    val power: PowerSettings = PowerSettings(),
+    val search: SearchSettings = SearchSettings(),
+    val ai: AiSettings = AiSettings(),
+    val glyph: GlyphSettings = GlyphSettings(),
+    val profiles: ProfileSettings = ProfileSettings(),
+    // Layout
+    /** Entries are app keys or "folder:<id>". */
+    val favorites: List<String> = emptyList(),
+    val folders: List<Folder> = emptyList(),
+    /** null = never configured; filled with suggestions on first run. */
+    val dock: List<String>? = null,
+    val widgetPages: List<WidgetPage> = listOf(WidgetPage(listOf(WidgetSlot("w-clock", crimson = CrimsonWidget.CLOCK, spanY = 2), WidgetSlot("w-sys", crimson = CrimsonWidget.SYSTEM, spanY = 2)))),
+    val appOverrides: Map<String, AppOverride> = emptyMap(),
+    // Local, personal: never exported
+    val recents: List<String> = emptyList(),
+    val launchCounts: Map<String, Int> = emptyMap(),
+)
+
+const val MAX_DOCK = 5
+const val MAX_RECENTS = 8
+const val FOLDER_PREFIX = "folder:"

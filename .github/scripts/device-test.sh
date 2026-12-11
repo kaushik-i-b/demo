@@ -3,18 +3,19 @@
 # screenshot each screen, test persistence across process death, collect crashes.
 set -x
 OUT=dist/device; rm -rf "$OUT"; mkdir -p "$OUT"
-APK=app/build/outputs/apk/release/app-release.apk
-PKG=com.crimson.launcher
+APK=out/Crimson-AI-v2.0-dev.apk
+PKG=com.crimson.launcher.dev
+ACT=$PKG/com.crimson.launcher.MainActivity
 R="$OUT/results.txt"; : > "$R"
 adb wait-for-device
 adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
 if ! adb install -r "$APK" > "$OUT/install.txt" 2>&1; then echo "INSTALL: FAIL" >> "$R"; exit 0; fi
 echo "INSTALL: PASS" >> "$R"
 adb shell cmd role add-role-holder android.app.role.HOME $PKG 0 >> "$OUT/install.txt" 2>&1
-adb shell cmd package set-home-activity $PKG/.MainActivity >> "$OUT/install.txt" 2>&1
+adb shell cmd package set-home-activity $ACT >> "$OUT/install.txt" 2>&1
 adb logcat -c
 adb shell input keyevent KEYCODE_HOME; sleep 8
-if adb shell dumpsys activity activities | grep -m1 "topResumedActivity" | grep -q "$PKG/.MainActivity"; then echo "DEFAULT HOME: PASS" >> "$R"; else echo "DEFAULT HOME: FAIL" >> "$R"; fi
+if adb shell dumpsys activity activities | grep -m1 "topResumedActivity" | grep -q "$PKG/com.crimson.launcher.MainActivity"; then echo "DEFAULT HOME: PASS" >> "$R"; else echo "DEFAULT HOME: FAIL" >> "$R"; fi
 SIZE=$(adb shell wm size | tail -1 | sed 's/.*: //' | tr -d '\r'); W=${SIZE%x*}; H=${SIZE#*x}; CX=$((W/2))
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 back() { adb shell input keyevent KEYCODE_BACK; sleep 2; }
@@ -46,7 +47,7 @@ back
 
 # --- Deterministic checks (battery saver pauses Crimson's animation so the UI goes idle) ---
 adb shell settings put global low_power 1; sleep 3
-check "HOME RENDERS" "ENTER COMMAND"
+check "HOME RENDERS" "SEARCH OR COMMAND"
 for attempt in 1 2; do
   adb shell input swipe $CX $((H*58/100)) $CX $((H*22/100)) 250; sleep 3
   if has "APPLICATIONS"; then echo "SWIPE UP -> DRAWER (attempt $attempt): PASS" >> "$R"; shot 03-drawer; back; break; else echo "SWIPE UP -> DRAWER (attempt $attempt): FAIL" >> "$R"; fi
@@ -56,17 +57,17 @@ check "SWIPE DOWN -> COMMAND" "OFFLINE ENGINE"
 adb shell input text "open%scalc"; sleep 2; check "COMMAND SUGGESTS CALCULATOR" "OPEN CALCULATOR"; shot 04-command
 back; back
 adb shell input swipe $((W*82/100)) $((H*50/100)) $((W*18/100)) $((H*50/100)) 250; sleep 3
-check "SWIPE LEFT -> DASHBOARD" "SYSTEM TELEMETRY"; shot 05-dashboard
+check "SWIPE LEFT -> WIDGETS/DASHBOARD" "WIDGETS\|SYSTEM TELEMETRY"; shot 05-swipe-left
 back
 adb shell input swipe $((W*18/100)) $((H*50/100)) $((W*82/100)) $((H*50/100)) 250; sleep 3
 check "SWIPE RIGHT -> FAVOURITES" "FAVOURITES"
 back
-check "BACK RETURNS HOME" "ENTER COMMAND"
+check "BACK RETURNS HOME" "SEARCH OR COMMAND"
 adb shell input swipe $CX $((H*14/100)) $CX $((H*14/100)) 1300; sleep 2
 check "LONG-PRESS EMPTY -> CUSTOMIZE" "CUSTOMIZE"; shot 06-customize
 back
 adb shell "input tap $CX $((H*14/100)) & sleep 0.12; input tap $CX $((H*14/100))"; sleep 3
-check "DOUBLE TAP -> COMMAND (default)" "OFFLINE ENGINE"
+check "DOUBLE TAP -> AI ASSISTANT (CHATGPT ABSENT -> LOCAL)" "OFFLINE ENGINE"
 back; back
 tap_text "apps"; sleep 2
 tap_text "settings" long; check "LONG-PRESS APP -> MENU" "PIN TO HOME"; shot 07-app-menu
@@ -74,21 +75,28 @@ tap_text "pin to home"; sleep 2; back
 check "PIN APPEARS ON HOME" "PINNED"; shot 08-home-pinned
 tap_text "cfg"; sleep 3; check "SETTINGS OPENS" "CONFIGURATION"
 tap_text "neural"; sleep 2; shot 09-theme-cyan
-tap_text "original"; sleep 3; back; sleep 2; shot 10-original-icons
+tap_text "original android"; sleep 3; back; sleep 2; shot 10-original-icons
 python3 - "$OUT/10-original-icons.png" >> "$R" <<'PY'
 import sys
 from PIL import Image
 im = Image.open(sys.argv[1]).convert('RGB'); w, h = im.size
-dock = im.crop((int(w*0.08), int(h*0.85), int(w*0.92), int(h*0.92)))
+dock = im.crop((int(w*0.08), int(h*0.82), int(w*0.92), int(h*0.93)))
 px = list(dock.getdata()); colourful = sum(1 for r,g,b in px if max(r,g,b) - min(r,g,b) > 60 and max(r,g,b) > 120)
 print("ORIGINAL ICONS SHOW COLOUR:", "PASS" if colourful > 400 else "FAIL", f"({colourful} colourful px in dock)")
 PY
-tap_text "cfg"; sleep 2; tap_text "neon mono"; tap_text "crimson red"; sleep 1; back
+tap_text "cfg"; sleep 2; tap_text "glyph matrix"; sleep 2; back; sleep 2; shot 11-glyph-style
+tap_text "cfg"; sleep 2; tap_text "crimson cyberpunk"; sleep 1
+# --- Ultra mode ---
+tap_text "power"; sleep 2; tap_text "ultra"; sleep 3
+check "ULTRA MODE ENGAGES" "EXIT ULTRA MODE"; shot 12-ultra
+tap_text "exit ultra"; sleep 3
+check "ULTRA EXIT RESTORES HOME" "SEARCH OR COMMAND"
 
 # --- Persistence across process death ---
 adb shell am kill $PKG; adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 6
-check "FAVOURITE PERSISTS AFTER PROCESS DEATH" "Settings"
-adb shell settings put global low_power 0; sleep 3; shot 11-after-restart
+check "FAVOURITE PERSISTS AFTER PROCESS DEATH" "PINNED"
+if grep -q 'text="Settings"' /tmp/ui.xml; then echo "PINNED APP STILL PRESENT: PASS" >> "$R"; else echo "PINNED APP STILL PRESENT: FAIL" >> "$R"; fi
+adb shell settings put global low_power 0; sleep 3; shot 13-after-restart
 
 adb logcat -d -b crash > "$OUT/crash-log.txt"
 adb logcat -d | grep -iE "AndroidRuntime|FATAL|ANR in|$PKG" | tail -n 150 > "$OUT/logcat.txt"

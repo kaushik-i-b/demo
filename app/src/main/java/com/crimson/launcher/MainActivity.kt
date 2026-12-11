@@ -4,37 +4,73 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Display
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.crimson.launcher.intelligence.Assistants
 import com.crimson.launcher.launcher.LauncherViewModel
+import com.crimson.launcher.launcher.Modules
+import com.crimson.launcher.perf.PerfStats
+import com.crimson.launcher.ui.HostCallbacks
 import com.crimson.launcher.ui.LauncherRoot
 
 /**
- * Same component name as v0.1 (com.crimson.launcher.MainActivity), so an update keeps the
+ * Same component name as v0.1/v0.2 (com.crimson.launcher.MainActivity), so an update keeps the
  * user's default-home selection and the HOME/LAUNCHER intent filters are unchanged.
  */
 class MainActivity : ComponentActivity() {
     private val vm: LauncherViewModel by viewModels()
     private var highRefreshModeId = 0
+    private var startMark = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        startMark = SystemClock.uptimeMillis()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
         highRefreshModeId = findHighRefreshMode()
-        setContent { LauncherRoot(vm, ::setHighRefresh) }
+        val host = HostCallbacks(onAnimatingChanged = ::setHighRefresh, onWallpaperMode = ::setShowWallpaper)
+        setContent { LauncherRoot(vm, host, Modules.panels(this, vm)) }
+        PerfStats.markFirstFrame(window.decorView, cold = savedInstanceState == null, startUptime = startMark)
+        handleIntent(intent)
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        PerfStats.markWarmStart(window.decorView, SystemClock.uptimeMillis())
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Home button pressed while the launcher is already in front: return to the home panel.
-        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) vm.goHome()
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        when {
+            // Home button pressed while the launcher is already in front: return to the home panel.
+            intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME) -> vm.goHome()
+            intent?.action == Intent.ACTION_ASSIST || intent?.action == Assistants.ACTION_CRIMSON_ASSIST -> vm.requestAssist()
+        }
+    }
+
+    @Deprecated("Needed for AppWidget configuration results")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        Modules.onActivityResult(this, vm, requestCode, resultCode, data)
+    }
+
+    private fun setShowWallpaper(show: Boolean) {
+        if (show) window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (show) Color.TRANSPARENT else 0xFF050505.toInt()))
     }
 
     @Suppress("DEPRECATION")
@@ -51,10 +87,7 @@ class MainActivity : ComponentActivity() {
             ?.modeId ?: 0
     }.getOrDefault(0)
 
-    /**
-     * Ask for the high-refresh mode only while something is animating; otherwise release the
-     * preference so the display can drop to its low idle rate and save power.
-     */
+    /** High refresh only while something animates; otherwise the display may idle at its low rate. */
     private fun setHighRefresh(animating: Boolean) {
         if (highRefreshModeId == 0) return
         runCatching {

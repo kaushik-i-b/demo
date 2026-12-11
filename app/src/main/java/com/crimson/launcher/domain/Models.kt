@@ -10,6 +10,8 @@ data class AppEntry(
     val category: AppCategory,
 )
 
+data class ShortcutEntry(val id: String, val packageName: String, val label: String)
+
 enum class AppCategory(val title: String) {
     SOCIAL("SOCIAL"),
     MEDIA("MEDIA"),
@@ -108,45 +110,7 @@ data class DeviceInfo(
     val resolution: String?,
 )
 
-// ---------- Settings ----------
-
-enum class ThemePreset(val title: String, val argb: Long) {
-    CRIMSON("CRIMSON RED", 0xFFFF003C),
-    CYAN("NEURAL CYAN", 0xFF00E5FF),
-    MATRIX("MATRIX GREEN", 0xFF19FF6A),
-    VIOLET("QUANTUM VIOLET", 0xFFA855FF),
-    MONO("NOTHING MONO", 0xFFF2F2F2),
-    CUSTOM("CUSTOM", 0xFFFF003C),
-}
-
-enum class IconStyle(val title: String) { TINTED("NEON MONO"), ORIGINAL("ORIGINAL") }
-
-enum class BackgroundMode(val title: String) { STATIC("AMOLED"), HUD("MINIMAL HUD"), FULL("FULL CYBER") }
-
-enum class GestureAction(val title: String) {
-    NONE("NONE"), COMMAND("COMMAND"), DRAWER("APP DRAWER"), DASHBOARD("DASHBOARD"),
-    FAVOURITES("FAVOURITES"), SETTINGS("SETTINGS"), CAMERA("CAMERA"),
-}
-
-data class LauncherSettings(
-    val theme: ThemePreset = ThemePreset.CRIMSON,
-    val customHue: Float = 345f,
-    val iconStyle: IconStyle = IconStyle.TINTED,
-    val iconScale: Float = 1f,
-    val gridColumns: Int = 4,
-    val animationIntensity: Float = 0.7f,
-    val background: BackgroundMode = BackgroundMode.FULL,
-    val reducedMotion: Boolean = false,
-    val haptics: Boolean = true,
-    val doubleTap: GestureAction = GestureAction.COMMAND,
-    val favorites: List<String> = emptyList(),
-    /** null = never configured; filled with suggestions on first run. */
-    val dock: List<String>? = null,
-    val recents: List<String> = emptyList(),
-)
-
-const val MAX_DOCK = 5
-const val MAX_RECENTS = 8
+// Settings / configuration model lives in Config.kt
 
 fun <T> List<T>.move(item: T, delta: Int): List<T> {
     val i = indexOf(item)

@@ -95,6 +95,21 @@ class TelemetryRepository(private val context: Context) {
         awaitClose { runCatching { context.unregisterReceiver(receiver) } }
     }.distinctUntilChanged()
 
+    /** PowerManager thermal status (0 = none … 6 = shutdown), event driven. */
+    fun thermalStatus(): Flow<Int> = callbackFlow {
+        val pm = context.getSystemService(PowerManager::class.java)
+        if (pm == null) { trySend(0); awaitClose { }; return@callbackFlow }
+        val listener = PowerManager.OnThermalStatusChangedListener { trySend(it) }
+        trySend(pm.currentThermalStatus)
+        runCatching { pm.addThermalStatusListener(context.mainExecutor, listener) }
+        awaitClose { runCatching { pm.removeThermalStatusListener(listener) } }
+    }.distinctUntilChanged()
+
+    /** Forecast headroom (1.0 = throttling) in N seconds; null when the device doesn't report it. */
+    fun thermalHeadroom(seconds: Int = 10): Float? = runCatching {
+        if (Build.VERSION.SDK_INT >= 30) context.getSystemService(PowerManager::class.java)?.getThermalHeadroom(seconds)?.takeIf { !it.isNaN() } else null
+    }.getOrNull()
+
     fun network(): Flow<NetworkInfo> = callbackFlow {
         val cm = context.getSystemService(ConnectivityManager::class.java)
         if (cm == null) {

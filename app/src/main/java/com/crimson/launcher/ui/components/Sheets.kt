@@ -25,6 +25,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crimson.launcher.domain.AppEntry
+import com.crimson.launcher.domain.Folder
+import com.crimson.launcher.domain.ShortcutEntry
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import com.crimson.launcher.domain.BackgroundMode
 import com.crimson.launcher.domain.IconStyle
 import com.crimson.launcher.domain.LauncherSettings
@@ -54,22 +67,43 @@ fun BottomSheetFrame(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     }
 }
 
-class AppMenuState(val pinned: Boolean, val inDock: Boolean, val pinIndex: Int, val pinCount: Int)
+class AppMenuState(
+    val pinned: Boolean,
+    val inDock: Boolean,
+    val pinIndex: Int,
+    val pinCount: Int,
+    val folders: List<Folder>,
+    val inFolder: Folder?,
+    val alias: String?,
+    val iconPack: String?,
+)
+
+class AppMenuActions(
+    val open: () -> Unit,
+    val togglePin: () -> Unit,
+    val movePin: (Int) -> Unit,
+    val toggleDock: () -> Unit,
+    val appInfo: () -> Unit,
+    val loadShortcuts: suspend () -> List<ShortcutEntry>,
+    val startShortcut: (ShortcutEntry) -> Unit,
+    val shortcutsAvailable: Boolean,
+    val rename: (String?) -> Unit,
+    val hide: () -> Unit,
+    val addToFolder: (String?, String) -> Unit,
+    val removeFromFolder: () -> Unit,
+    val packIcons: () -> List<String>,
+    val setPackIcon: (String?) -> Unit,
+    val dismiss: () -> Unit,
+)
+
+private enum class MenuPage { MAIN, RENAME, FOLDER, ICON }
 
 @Composable
-fun AppActionSheet(
-    app: AppEntry,
-    style: IconStyle,
-    state: AppMenuState,
-    onOpen: () -> Unit,
-    onTogglePin: () -> Unit,
-    onMovePin: (Int) -> Unit,
-    onToggleDock: () -> Unit,
-    onAppInfo: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+fun AppActionSheet(app: AppEntry, style: IconStyle, state: AppMenuState, a: AppMenuActions) {
     val c = LocalCrimson.current
-    BottomSheetFrame(onDismiss) {
+    var page by remember(app.key) { mutableStateOf(MenuPage.MAIN) }
+    val shortcuts by produceState(emptyList<ShortcutEntry>(), app.key) { value = runCatching { a.loadShortcuts() }.getOrDefault(emptyList()) }
+    BottomSheetFrame(a.dismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppIcon(app, style, 52.dp)
             Spacer(Modifier.width(14.dp))
@@ -78,17 +112,123 @@ fun AppActionSheet(
                 CText("${app.category.title} · ${app.packageName}", size = 11.sp, color = c.textDim, spacing = 0.3.sp)
             }
         }
-        Spacer(Modifier.height(16.dp))
-        SheetAction("OPEN", onOpen)
-        SheetAction(if (state.pinned) "UNPIN FROM HOME" else "PIN TO HOME", onTogglePin)
-        if (state.pinned && state.pinCount > 1) {
-            Row {
-                if (state.pinIndex > 0) SheetAction("◀ MOVE EARLIER", { onMovePin(-1) }, Modifier.weight(1f))
-                if (state.pinIndex < state.pinCount - 1) SheetAction("MOVE LATER ▶", { onMovePin(1) }, Modifier.weight(1f))
+        Spacer(Modifier.height(12.dp))
+        when (page) {
+            MenuPage.MAIN -> Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                if (shortcuts.isNotEmpty()) {
+                    SectionLabel("SHORTCUTS")
+                    shortcuts.forEach { sc -> SheetAction(sc.label.uppercase(), { a.startShortcut(sc) }) }
+                    Spacer(Modifier.height(6.dp))
+                } else if (!a.shortcutsAvailable) {
+                    CText("APP SHORTCUTS APPEAR WHEN CRIMSON IS THE DEFAULT HOME APP.", size = 10.sp, color = c.textDim, spacing = 0.6.sp)
+                    Spacer(Modifier.height(6.dp))
+                }
+                SheetAction("OPEN", a.open)
+                SheetAction(if (state.pinned) "UNPIN FROM HOME" else "PIN TO HOME", a.togglePin)
+                if (state.pinned && state.pinCount > 1) {
+                    Row {
+                        if (state.pinIndex > 0) SheetAction("◀ MOVE EARLIER", { a.movePin(-1) }, Modifier.weight(1f))
+                        if (state.pinIndex < state.pinCount - 1) SheetAction("MOVE LATER ▶", { a.movePin(1) }, Modifier.weight(1f))
+                    }
+                }
+                SheetAction(if (state.inDock) "REMOVE FROM DOCK" else "ADD TO DOCK", a.toggleDock)
+                if (state.inFolder != null) SheetAction("REMOVE FROM FOLDER \"${state.inFolder.name}\"", a.removeFromFolder)
+                else SheetAction("ADD TO FOLDER", { page = MenuPage.FOLDER })
+                SheetAction("RENAME", { page = MenuPage.RENAME })
+                if (state.iconPack != null) SheetAction("CHANGE ICON (ICON PACK)", { page = MenuPage.ICON })
+                SheetAction("HIDE FROM DRAWER", a.hide)
+                SheetAction("APP INFO", a.appInfo)
+            }
+            MenuPage.RENAME -> {
+                var text by remember { mutableStateOf(state.alias ?: app.label) }
+                CrimsonTextField(text, { text = it }, "NEW LABEL")
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NeonButton("SAVE", { a.rename(text.trim().ifBlank { null }); page = MenuPage.MAIN }, active = true, compact = true)
+                    NeonButton("RESET", { a.rename(null); page = MenuPage.MAIN }, compact = true)
+                    NeonButton("BACK", { page = MenuPage.MAIN }, compact = true)
+                }
+            }
+            MenuPage.FOLDER -> {
+                state.folders.forEach { f -> SheetAction("› ${f.name.uppercase()}  (${f.apps.size})", { a.addToFolder(f.id, f.name) }) }
+                var name by remember { mutableStateOf("") }
+                Spacer(Modifier.height(6.dp))
+                CrimsonTextField(name, { name = it }, "NEW FOLDER NAME")
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NeonButton("CREATE", { a.addToFolder(null, name.trim().ifBlank { "FOLDER" }.uppercase()) }, active = true, compact = true)
+                    NeonButton("BACK", { page = MenuPage.MAIN }, compact = true)
+                }
+            }
+            MenuPage.ICON -> {
+                var q by remember { mutableStateOf(app.label.lowercase().take(5)) }
+                val names = remember { a.packIcons() }
+                val shown = remember(q, names) { names.filter { it.contains(q.lowercase().replace(" ", "_")) }.take(40) }
+                CrimsonTextField(q, { q = it }, "SEARCH PACK ICONS (${names.size})")
+                Spacer(Modifier.height(8.dp))
+                Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                    shown.forEach { n -> SheetAction(n, { a.setPackIcon(n) }) }
+                    if (shown.isEmpty()) CText("NO MATCHING ICONS", size = 12.sp, color = c.textDim)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NeonButton("USE PACK DEFAULT", { a.setPackIcon(null) }, compact = true)
+                    NeonButton("BACK", { page = MenuPage.MAIN }, compact = true)
+                }
             }
         }
-        SheetAction(if (state.inDock) "REMOVE FROM DOCK" else "ADD TO DOCK", onToggleDock)
-        SheetAction("APP INFO", onAppInfo)
+    }
+}
+
+@Composable
+fun CrimsonTextField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+    val c = LocalCrimson.current
+    Box(
+        modifier.fillMaxWidth().height(46.dp).neonPlate(c.accent, c.background, remember { ChamferShape(8.dp) }, glow = 0.4f).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (value.isEmpty()) CText(placeholder, size = 13.sp, color = c.textDim, family = CrimsonFonts.orbitron, spacing = 1.sp)
+        BasicTextField(
+            value = value, onValueChange = onChange, singleLine = true,
+            textStyle = TextStyle(color = c.text, fontSize = 16.sp, fontFamily = CrimsonFonts.rajdhani, fontWeight = FontWeight.SemiBold),
+            cursorBrush = SolidColor(c.accent), modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** Expanded folder: grid of its apps, rename and dissolve. */
+@Composable
+fun FolderSheet(
+    folder: Folder,
+    apps: List<AppEntry>,
+    style: IconStyle,
+    onLaunch: (AppEntry) -> Unit,
+    onLongPress: (AppEntry) -> Unit,
+    onRename: (String) -> Unit,
+    onDissolve: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var renaming by remember { mutableStateOf(false) }
+    var name by remember(folder.id) { mutableStateOf(folder.name) }
+    BottomSheetFrame(onDismiss) {
+        if (renaming) {
+            CrimsonTextField(name, { name = it }, "FOLDER NAME")
+            Spacer(Modifier.height(10.dp))
+            NeonButton("SAVE", { onRename(name.trim().ifBlank { folder.name }.uppercase()); renaming = false }, active = true, compact = true)
+        } else {
+            SectionLabel(folder.name.uppercase(), trailing = "%02d".format(apps.size))
+        }
+        Spacer(Modifier.height(10.dp))
+        apps.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { app -> AppTile(app, style, 52.dp, { onLaunch(app) }, { onLongPress(app) }, Modifier.weight(1f)) }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NeonButton("RENAME", { renaming = true }, compact = true)
+            NeonButton("UNGROUP", onDissolve, compact = true)
+        }
     }
 }
 

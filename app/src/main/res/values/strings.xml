@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_ultra">Crimson Ultra</string>
+    <string name="tile_ai">AI Assistant</string>
+    <string name="glyph_toy_name">Crimson Battery</string>
+    <string name="glyph_toy_summary">Battery percentage and charging state on the Glyph Matrix. Long-press the Glyph Button for the clock.</string>
+    <string name="notif_listener">Crimson notification dots</string>
+</resources>

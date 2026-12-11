@@ -2,7 +2,14 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
+
+// Nothing Glyph Matrix SDK: licensed by Nothing, not redistributable, so it is NOT committed.
+// CI downloads it from Nothing's official repository (pinned + checksum) into app/libs/.
+// Without it the app still builds; Glyph features are reported as unavailable.
+val glyphAar = file("libs/glyph-matrix-sdk-2.0.aar")
+val hasGlyphSdk = glyphAar.exists()
 
 android {
     namespace = "com.crimson.launcher"
@@ -12,21 +19,44 @@ android {
         applicationId = "com.crimson.launcher"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 20
+        versionName = "2.0.0"
+        buildConfigField("boolean", "GLYPH_SDK", hasGlyphSdk.toString())
+        resValue("string", "app_name", "Crimson AI")
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            resValue("string", "app_name", "Crimson v2 Debug")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // CI signs release with the (cached) CI debug keystore. No keys are committed.
+            // CI signs with its cached CI keystore. No keys are committed.
             signingConfig = signingConfigs.getByName("debug")
+        }
+        // Optimised, separately installable development build (Crimson-AI-v2.0-dev.apk).
+        // Different applicationId, so the existing Crimson install stays as a fallback.
+        create("dev") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            matchingFallbacks += listOf("release")
+            resValue("string", "app_name", "Crimson v2 Dev")
         }
     }
 
-    buildFeatures { compose = true }
+    sourceSets {
+        getByName("main").java.srcDir(if (hasGlyphSdk) "src/glyph/java" else "src/noglyph/java")
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -54,6 +84,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    if (hasGlyphSdk) implementation(files(glyphAar))
 
     testImplementation("junit:junit:4.13.2")
 }

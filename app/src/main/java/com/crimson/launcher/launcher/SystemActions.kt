@@ -35,6 +35,50 @@ object SystemActions {
         start(context, Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) ||
         start(context, Intent(Settings.ACTION_SETTINGS))
 
+    fun open(context: Context, intent: Intent): Boolean = start(context, intent)
+
+    fun settingsPage(context: Context, action: String): Boolean = start(context, Intent(action)) || systemSettings(context)
+
+    /** Opens the dialer with the emergency number pre-filled; the user presses call. */
+    fun emergencyDialer(context: Context): Boolean = start(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:112")))
+
+    fun batterySaverSettings(context: Context): Boolean =
+        start(context, Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) || settingsPage(context, Intent.ACTION_POWER_USAGE_SUMMARY)
+
+    fun notificationAccessSettings(context: Context): Boolean {
+        val cn = android.content.ComponentName(context, com.crimson.launcher.notifications.CrimsonNotificationListener::class.java)
+        return (android.os.Build.VERSION.SDK_INT >= 30 && start(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, cn.flattenToString()))) ||
+            start(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
+
+    fun appDetails(context: Context, pkg: String): Boolean =
+        start(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")))
+
+    private fun resolveKey(context: Context, apps: List<AppEntry>, intent: Intent): String? {
+        val pm = context.packageManager
+        val byPackage = apps.groupBy { it.packageName }
+        val default = runCatching { pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName }.getOrNull()
+        val pkg = if (default != null && default != "android" && byPackage.containsKey(default)) default
+        else runCatching { pm.queryIntentActivities(intent, 0) }.getOrDefault(emptyList()).map { it.activityInfo.packageName }.firstOrNull { byPackage.containsKey(it) }
+        return pkg?.let { byPackage[it]?.firstOrNull()?.key }
+    }
+
+    fun calendarPackage(context: Context, apps: List<AppEntry>): String? =
+        resolveKey(context, apps, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR))?.substringBefore('/')
+
+    /** Ultra defaults: phone, messages, contacts, WhatsApp, settings — whatever is actually installed. */
+    fun suggestEssentials(context: Context, apps: List<AppEntry>): List<String> {
+        val keys = LinkedHashSet<String>()
+        resolveKey(context, apps, Intent(Intent.ACTION_DIAL))?.let { keys += it }
+        (resolveKey(context, apps, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING))
+            ?: resolveKey(context, apps, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))))?.let { keys += it }
+        resolveKey(context, apps, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS))?.let { keys += it }
+        apps.firstOrNull { it.packageName == "com.whatsapp" || it.packageName == "com.whatsapp.w4b" }?.let { keys += it.key }
+        apps.firstOrNull { it.packageName == "com.android.settings" }?.let { keys += it.key }
+            ?: resolveKey(context, apps, Intent(Settings.ACTION_SETTINGS))?.let { keys += it }
+        return keys.toList()
+    }
+
     fun isDefaultHome(context: Context): Boolean = runCatching {
         context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_HOME) == true
     }.getOrDefault(false)

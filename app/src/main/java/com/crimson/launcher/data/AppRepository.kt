@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
+import com.crimson.launcher.domain.ShortcutEntry
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
@@ -101,6 +103,37 @@ class AppRepository(private val context: Context) {
 
     fun launch(app: AppEntry, bounds: Rect? = null): Boolean = runCatching {
         launcherApps.startMainActivity(ComponentName(app.packageName, app.className), Process.myUserHandle(), bounds, null)
+        true
+    }.getOrDefault(false)
+
+    // ---------- App shortcuts (requires being the default launcher) ----------
+
+    fun canReadShortcuts(): Boolean = runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)
+
+    private val shortcutCache = ConcurrentHashMap<String, ShortcutInfo>()
+
+    fun shortcuts(packageName: String): List<ShortcutEntry> {
+        if (!canReadShortcuts()) return emptyList()
+        val q = LauncherApps.ShortcutQuery()
+            .setPackage(packageName)
+            .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+        val list = runCatching { launcherApps.getShortcuts(q, Process.myUserHandle()) }.getOrNull().orEmpty()
+        return list.filter { it.isEnabled }.sortedBy { it.rank }.take(8).map { si ->
+            val id = "${si.`package`}/${si.id}"
+            shortcutCache[id] = si
+            ShortcutEntry(id, si.`package`, (si.shortLabel ?: si.longLabel ?: si.id).toString())
+        }
+    }
+
+    /** All shortcuts across apps (for search). Cheap enough to call per query batch; cached. */
+    fun allShortcuts(apps: List<AppEntry>): List<ShortcutEntry> {
+        if (!canReadShortcuts()) return emptyList()
+        return apps.map { it.packageName }.distinct().flatMap { shortcuts(it) }
+    }
+
+    fun startShortcut(entry: ShortcutEntry): Boolean = runCatching {
+        val si = shortcutCache[entry.id] ?: return false
+        launcherApps.startShortcut(si, null, null)
         true
     }.getOrDefault(false)
 

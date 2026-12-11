@@ -10,14 +10,25 @@ import com.crimson.launcher.commands.CommandSuggestion
 import com.crimson.launcher.commands.CompositeCommandEngine
 import com.crimson.launcher.commands.LocalCommandEngine
 import com.crimson.launcher.domain.AppEntry
+import com.crimson.launcher.domain.AppOverride
 import com.crimson.launcher.domain.BatteryInfo
+import com.crimson.launcher.domain.FOLDER_PREFIX
+import com.crimson.launcher.domain.Folder
 import com.crimson.launcher.domain.LauncherSettings
 import com.crimson.launcher.domain.MAX_DOCK
 import com.crimson.launcher.domain.MAX_RECENTS
 import com.crimson.launcher.domain.MemoryInfo
 import com.crimson.launcher.domain.NetworkInfo
+import com.crimson.launcher.domain.PowerMode
+import com.crimson.launcher.domain.PowerRules
+import com.crimson.launcher.domain.PowerState
+import com.crimson.launcher.domain.ShortcutEntry
 import com.crimson.launcher.domain.StorageInfo
 import com.crimson.launcher.domain.move
+import com.crimson.launcher.intelligence.Assistants
+import com.crimson.launcher.notifications.NotificationState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,45 +37,84 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
     private val container = application as CrimsonApp
     private val appRepo = container.appRepository
     private val settingsRepo = container.settingsRepository
     private val telemetry = container.telemetryRepository
     val iconCache = container.iconCache
+    val iconPacks = container.iconPacks
+    val flashlight = container.flashlight
 
-    val apps: StateFlow<List<AppEntry>> = appRepo.apps
     val settings: StateFlow<LauncherSettings> =
         settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, LauncherSettings())
 
+    /** Every launchable app with user aliases applied (hidden apps included). */
+    val allApps: StateFlow<List<AppEntry>> = combine(appRepo.apps, settings.map { it.appOverrides }.distinctUntilChanged()) { apps, ov ->
+        if (ov.isEmpty()) apps else apps.map { a -> ov[a.key]?.alias?.takeIf { it.isNotBlank() }?.let { a.copy(label = it) } ?: a }.sortedBy { it.label.lowercase() }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** What the drawer/search show: minus hidden apps and profile-hidden categories. */
+    val apps: StateFlow<List<AppEntry>> = combine(allApps, settings) { apps, s ->
+        val hiddenCats = s.profiles.hiddenCategories.toSet()
+        apps.filter { a -> s.appOverrides[a.key]?.hidden != true && a.category !in hiddenCats }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     private val visible = SharingStarted.WhileSubscribed(5_000)
 
-    // Session history for microcharts: real samples taken while the launcher was visible.
     private val _batteryHistory = MutableStateFlow(FloatArray(0))
     val batteryHistory = _batteryHistory.asStateFlow()
     private val _memoryHistory = MutableStateFlow(FloatArray(0))
     val memoryHistory = _memoryHistory.asStateFlow()
 
+    // Telemetry is collected only while the UI is visible (WhileSubscribed) — nothing runs in standby.
     val battery: StateFlow<BatteryInfo?> = telemetry.battery()
-        .onEach { b -> _batteryHistory.value = (_batteryHistory.value + b.percent / 100f).takeLast(48).toFloatArray() }
+        .onEach { b ->
+            _batteryHistory.value = (_batteryHistory.value + b.percent / 100f).takeLast(48).toFloatArray()
+            evaluateAutoPower(b)
+        }
         .stateIn(viewModelScope, visible, null)
-    val memory: StateFlow<MemoryInfo?> = telemetry.memory()
-        .onEach { m -> _memoryHistory.value = (_memoryHistory.value + m.usedFraction).takeLast(48).toFloatArray() }
-        .stateIn(viewModelScope, visible, null)
-    val storage: StateFlow<StorageInfo?> = telemetry.storage().stateIn(viewModelScope, visible, null)
     val network: StateFlow<NetworkInfo> = telemetry.network().stateIn(viewModelScope, visible, NetworkInfo.Offline)
     val powerSave: StateFlow<Boolean> = telemetry.powerSaveMode().stateIn(viewModelScope, visible, false)
+    val thermal: StateFlow<Int> = telemetry.thermalStatus().stateIn(viewModelScope, visible, 0)
+
+    /** The single power policy every module respects. */
+    val power: StateFlow<PowerState> = combine(settings, powerSave, thermal, battery) { s, saver, th, b ->
+        PowerRules.effective(s, saver, th, b?.charging == true)
+    }.distinctUntilChanged().stateIn(viewModelScope, visible, PowerState.Default)
+
+    val memory: StateFlow<MemoryInfo?> = power.map { it.sampleMs }.distinctUntilChanged()
+        .flatMapLatest { period -> if (period <= 0L) flowOf(null) else telemetry.memory(period) }
+        .onEach { m -> if (m != null) _memoryHistory.value = (_memoryHistory.value + m.usedFraction).takeLast(48).toFloatArray() }
+        .stateIn(viewModelScope, visible, null)
+    val storage: StateFlow<StorageInfo?> = power.map { it.ultra }.distinctUntilChanged()
+        .flatMapLatest { ultra -> if (ultra) flowOf(null) else telemetry.storage() }
+        .stateIn(viewModelScope, visible, null)
     val device = telemetry.device()
+
+    val notificationCounts = NotificationState.counts
+    val media = NotificationState.media
+    val torchOn = flashlight.on
 
     private val engine: CommandEngine = CompositeCommandEngine(listOf(LocalCommandEngine()))
 
     private val _homeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val homeEvents: SharedFlow<Unit> = _homeEvents.asSharedFlow()
+    private val _assistEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val assistEvents: SharedFlow<Unit> = _assistEvents.asSharedFlow()
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -72,22 +122,54 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     init {
         viewModelScope.launch {
             val s = settingsRepo.settings.first()
-            if (s.dock == null) {
-                val list = apps.first { it.isNotEmpty() }
-                val suggested = SystemActions.suggestDock(getApplication(), list)
-                settingsRepo.update { cur -> if (cur.dock == null) cur.copy(dock = suggested) else cur }
+            if (s.dock == null || s.power.essentialApps == null) {
+                val list = appRepo.apps.first { it.isNotEmpty() }
+                val dock = SystemActions.suggestDock(getApplication(), list)
+                val essentials = SystemActions.suggestEssentials(getApplication(), list)
+                settingsRepo.update { cur ->
+                    cur.copy(
+                        dock = cur.dock ?: dock,
+                        power = if (cur.power.essentialApps == null) cur.power.copy(essentialApps = essentials) else cur.power,
+                    )
+                }
             }
+        }
+        // Keep the icon cache in sync with the icon pack selection.
+        viewModelScope.launch {
+            settings.map { it.icons.iconPack to it.appOverrides.mapNotNull { (k, v) -> v.packIcon?.let { k to it } }.toMap() }
+                .distinctUntilChanged()
+                .collect { (pack, overrides) -> iconCache.iconPack = pack; iconCache.packOverrides = overrides }
+        }
+    }
+
+    private fun evaluateAutoPower(b: BatteryInfo) {
+        val s = settings.value
+        PowerRules.autoTransition(s, b.percent, b.charging)?.let { next ->
+            val entering = next.power.mode == PowerMode.ULTRA && s.power.mode != PowerMode.ULTRA
+            updateSettings { cur -> PowerRules.autoTransition(cur, b.percent, b.charging) ?: cur }
+            if (entering) toast("ULTRA SAVER ON · BATTERY ${b.percent}%")
+            else if (s.power.mode == PowerMode.ULTRA && next.power.mode != PowerMode.ULTRA) toast("CHARGING · ${next.power.mode.title} RESTORED")
         }
     }
 
     fun goHome() { _homeEvents.tryEmit(Unit) }
+    fun requestAssist() { _assistEvents.tryEmit(Unit) }
     fun toast(msg: String) { _messages.tryEmit(msg) }
 
     fun suggest(input: String): List<CommandSuggestion> = engine.suggest(input, CommandContext(apps.value))
 
     fun launch(app: AppEntry) {
         if (appRepo.launch(app)) {
-            updateSettings { s -> s.copy(recents = (listOf(app.key) + s.recents.filter { it != app.key }).take(MAX_RECENTS)) }
+            updateSettings { s ->
+                val counts = s.launchCounts.toMutableMap()
+                counts[app.key] = (counts[app.key] ?: 0) + 1
+                // Keep the table small: decay when anything grows large.
+                val trimmed = if ((counts.values.maxOrNull() ?: 0) > 500) counts.mapValues { it.value / 2 }.filterValues { it > 0 } else counts
+                s.copy(
+                    recents = (listOf(app.key) + s.recents.filter { it != app.key }).take(MAX_RECENTS),
+                    launchCounts = if (trimmed.size > 200) trimmed.entries.sortedByDescending { it.value }.take(200).associate { it.key to it.value } else trimmed,
+                )
+            }
         } else {
             toast("UNABLE TO OPEN ${app.label.uppercase()}")
             appRepo.refresh()
@@ -96,10 +178,28 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun openAppInfo(app: AppEntry) { if (!appRepo.openAppInfo(app)) toast("APP INFO UNAVAILABLE") }
 
+    suspend fun shortcutsFor(app: AppEntry): List<ShortcutEntry> = withContext(Dispatchers.IO) { appRepo.shortcuts(app.packageName) }
+    fun canReadShortcuts(): Boolean = appRepo.canReadShortcuts()
+    fun startShortcut(s: ShortcutEntry) { if (!appRepo.startShortcut(s)) toast("SHORTCUT UNAVAILABLE") }
+
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {
         viewModelScope.launch { settingsRepo.update(transform) }
     }
 
+    // ---------- Power ----------
+    fun setPowerMode(mode: PowerMode) = updateSettings { PowerRules.setMode(it, mode, battery.value?.percent) }
+    fun toggleUltra() = updateSettings { PowerRules.toggleUltra(it, battery.value?.percent) }
+    fun toggleTorch() { if (!flashlight.toggle()) toast("NO FLASHLIGHT AVAILABLE") }
+    fun resetEssentials() = viewModelScope.launch {
+        val e = SystemActions.suggestEssentials(getApplication(), allApps.value)
+        settingsRepo.update { it.copy(power = it.power.copy(essentialApps = e)) }
+    }
+    fun toggleEssential(key: String) = updateSettings { s ->
+        val cur = s.power.essentialApps.orEmpty()
+        s.copy(power = s.power.copy(essentialApps = if (key in cur) cur - key else cur + key))
+    }
+
+    // ---------- Home layout ----------
     fun togglePin(key: String) = updateSettings { s ->
         s.copy(favorites = if (key in s.favorites) s.favorites - key else s.favorites + key)
     }
@@ -119,11 +219,64 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         settingsRepo.update { it.copy(dock = suggested) }
     }
 
+    /** Locally ranked: most-launched apps not already in the dock. */
+    fun dockSuggestions(s: LauncherSettings): List<String> =
+        s.launchCounts.entries.sortedByDescending { it.value }.map { it.key }.filter { it !in s.dock.orEmpty() && appRepo.info(it) != null }.take(MAX_DOCK)
+
+    // ---------- Folders ----------
+    fun addToFolder(appKey: String, folderId: String?, newName: String = "FOLDER") = updateSettings { s ->
+        val folders = s.folders.map { f -> f.copy(apps = f.apps - appKey) }.toMutableList()
+        val id = folderId ?: UUID.randomUUID().toString().take(8)
+        val idx = folders.indexOfFirst { it.id == id }
+        if (idx >= 0) folders[idx] = folders[idx].copy(apps = folders[idx].apps + appKey) else folders += Folder(id, newName, listOf(appKey))
+        val favs = s.favorites.filter { it != appKey }.let { f -> if ("$FOLDER_PREFIX$id" in f) f else f + "$FOLDER_PREFIX$id" }
+        s.copy(folders = folders.filter { it.apps.isNotEmpty() }, favorites = favs.filter { !it.startsWith(FOLDER_PREFIX) || folders.any { f -> "$FOLDER_PREFIX${f.id}" == it && f.apps.isNotEmpty() } })
+    }
+    fun removeFromFolder(appKey: String, folderId: String) = updateSettings { s ->
+        val folders = s.folders.map { f -> if (f.id == folderId) f.copy(apps = f.apps - appKey) else f }
+        val empty = folders.filter { it.apps.isEmpty() }.map { "$FOLDER_PREFIX${it.id}" }.toSet()
+        s.copy(folders = folders.filter { it.apps.isNotEmpty() }, favorites = s.favorites.filter { it !in empty } + if (appKey !in s.favorites) listOf(appKey) else emptyList())
+    }
+    fun renameFolder(folderId: String, name: String) = updateSettings { s ->
+        s.copy(folders = s.folders.map { if (it.id == folderId) it.copy(name = name.take(24)) else it })
+    }
+    fun dissolveFolder(folderId: String) = updateSettings { s ->
+        val f = s.folders.firstOrNull { it.id == folderId } ?: return@updateSettings s
+        val i = s.favorites.indexOf("$FOLDER_PREFIX$folderId")
+        val favs = s.favorites.toMutableList().apply { if (i >= 0) { removeAt(i); addAll(i, f.apps.filter { it !in s.favorites }) } }
+        s.copy(folders = s.folders - f, favorites = favs)
+    }
+
+    // ---------- Per-app overrides ----------
+    fun setOverride(key: String, transform: (AppOverride) -> AppOverride) = updateSettings { s ->
+        val cur = s.appOverrides[key] ?: AppOverride()
+        val next = transform(cur)
+        val map = s.appOverrides.toMutableMap()
+        if (next == AppOverride()) map.remove(key) else map[key] = next
+        s.copy(appOverrides = map)
+    }
+
+    // ---------- Assistants ----------
+    fun launchAssistant(): Boolean {
+        val s = settings.value
+        if (!s.ai.enabled) { toast("AI IS DISABLED IN SETTINGS"); return false }
+        val p = s.ai.assistant
+        if (p == com.crimson.launcher.domain.AssistantProvider.CRIMSON_LOCAL) { requestAssist(); return true }
+        return when (Assistants.launch(getApplication(), p)) {
+            Assistants.Result.OK -> { if (p == com.crimson.launcher.domain.AssistantProvider.CHATGPT) maybeChatGptHint(); true }
+            Assistants.Result.NOT_INSTALLED -> { toast("${p.title} IS NOT INSTALLED · USING CRIMSON LOCAL"); requestAssist(); false }
+            Assistants.Result.FAILED -> { toast("COULD NOT OPEN ${p.title}"); false }
+        }
+    }
+
+    private var chatGptHintShown = false
+    private fun maybeChatGptHint() { if (!chatGptHintShown) { chatGptHintShown = true; toast(Assistants.CHATGPT_VOICE_HINT) } }
+
     /** Returns false when the action is UI-level and must be handled by the caller. */
     fun runSystemAction(action: CommandAction): Boolean {
         val ctx = getApplication<Application>()
         when (action) {
-            is CommandAction.LaunchApp -> { launch(action.app); true }
+            is CommandAction.LaunchApp -> launch(action.app)
             CommandAction.OpenCamera -> SystemActions.camera(ctx).also { if (!it) toast("NO CAMERA APP FOUND") }
             CommandAction.OpenSystemSettings -> SystemActions.systemSettings(ctx)
             CommandAction.OpenCalculator -> SystemActions.calculator(ctx).also { if (!it) toast("NO CALCULATOR FOUND") }

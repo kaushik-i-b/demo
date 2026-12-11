@@ -34,6 +34,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crimson.launcher.domain.AppEntry
+import com.crimson.launcher.domain.ClockStyle
+import com.crimson.launcher.domain.FOLDER_PREFIX
+import com.crimson.launcher.domain.Folder
+import androidx.compose.ui.unit.Dp
+import com.crimson.launcher.ui.components.IconGestureHandlers
 import com.crimson.launcher.domain.BatteryInfo
 import com.crimson.launcher.domain.LauncherSettings
 import com.crimson.launcher.domain.MemoryInfo
@@ -58,9 +63,13 @@ class HomeActions(
     val openDashboard: () -> Unit,
     val openFavourites: () -> Unit,
     val openSettings: () -> Unit,
+    val openWidgets: () -> Unit,
+    val assistant: (() -> Unit)?,
     val setDefaultHome: () -> Unit,
     val launch: (AppEntry) -> Unit,
     val longPress: (AppEntry) -> Unit,
+    val openFolder: (String) -> Unit,
+    val iconGestures: (AppEntry) -> IconGestureHandlers?,
 )
 
 @Composable
@@ -77,9 +86,16 @@ fun HomeScreen(
     clock: FloatState,
     hudAnimate: Boolean,
     actions: HomeActions,
+    powerLabel: String,
 ) {
     val c = LocalCrimson.current
-    val favourites = remember(settings.favorites, appsByKey) { settings.favorites.mapNotNull { appsByKey[it] } }
+    val folders = remember(settings.folders) { settings.folders.associateBy { it.id } }
+    val pinned = remember(settings.favorites, appsByKey, folders) {
+        settings.favorites.mapNotNull { k ->
+            if (k.startsWith(FOLDER_PREFIX)) folders[k.removePrefix(FOLDER_PREFIX)]?.let { PinnedItem.FolderItem(it) }
+            else appsByKey[k]?.let { PinnedItem.App(it) }
+        }
+    }
     val dock = remember(settings.dock, appsByKey) { settings.dock.orEmpty().mapNotNull { appsByKey[it] } }
     Column(
         Modifier
@@ -87,32 +103,42 @@ fun HomeScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 18.dp),
     ) {
-        StatusStrip(battery, network, memory, powerSave, now)
+        StatusStrip(battery, network, memory, powerSave, now, powerLabel)
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val d = if (maxWidth < maxHeight) maxWidth else maxHeight
-            HudDial(
-                diameter = d * 0.94f, now = now, battery = battery, clock = clock, animate = hudAnimate,
-                motion = settings.animationIntensity, onClick = actions.openDashboard, modifier = Modifier.size(d * 0.94f),
-            )
+            when (settings.clockStyle) {
+                ClockStyle.HUD -> HudDial(
+                    diameter = d * 0.94f, now = now, battery = battery, clock = clock, animate = hudAnimate,
+                    motion = settings.animationIntensity, onClick = actions.openDashboard, modifier = Modifier.size(d * 0.94f),
+                )
+                ClockStyle.DOT -> TextClock(now, battery, dot = true, onClick = actions.openDashboard)
+                ClockStyle.MINIMAL -> TextClock(now, battery, dot = false, onClick = actions.openDashboard)
+            }
         }
         TelemetryStrip(battery, memory, storage, actions.openDashboard)
         Spacer(Modifier.height(12.dp))
-        CommandBar(actions.openCommand)
+        CommandBar(actions.openCommand, actions.assistant)
         Spacer(Modifier.height(14.dp))
-        SectionLabel("PINNED", trailing = String.format(Locale.US, "%02d", favourites.size))
+        SectionLabel("PINNED", trailing = String.format(Locale.US, "%02d", pinned.size))
         Spacer(Modifier.height(4.dp))
         val cols = settings.gridColumns
         val iconSize = (50 * settings.iconScale).dp
-        if (favourites.isEmpty()) {
+        if (pinned.isEmpty()) {
             CText(
                 "LONG-PRESS ANY APP IN THE DRAWER TO PIN IT HERE",
                 Modifier.fillMaxWidth().padding(vertical = 14.dp), size = 12.sp, color = c.textDim, spacing = 1.sp,
             )
         } else {
-            favourites.take(cols * 2).chunked(cols).forEach { row ->
+            pinned.take(cols * 2).chunked(cols).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
-                    row.forEach { app ->
-                        AppTile(app, settings.iconStyle, iconSize, { actions.launch(app) }, { actions.longPress(app) }, Modifier.weight(1f))
+                    row.forEach { item ->
+                        when (item) {
+                            is PinnedItem.App -> AppTile(
+                                item.app, settings.iconStyle, iconSize, { actions.launch(item.app) }, { actions.longPress(item.app) }, Modifier.weight(1f),
+                                gestures = actions.iconGestures(item.app),
+                            )
+                            is PinnedItem.FolderItem -> FolderTile(item.folder, appsByKey, settings, iconSize, { actions.openFolder(item.folder.id) }, Modifier.weight(1f))
+                        }
                     }
                     repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -130,8 +156,52 @@ fun HomeScreen(
     }
 }
 
+sealed interface PinnedItem {
+    data class App(val app: AppEntry) : PinnedItem
+    data class FolderItem(val folder: Folder) : PinnedItem
+}
+
 @Composable
-private fun StatusStrip(battery: BatteryInfo?, network: NetworkInfo, memory: MemoryInfo?, powerSave: Boolean, now: LocalDateTime) {
+private fun TextClock(now: LocalDateTime, battery: BatteryInfo?, dot: Boolean, onClick: () -> Unit) {
+    val c = LocalCrimson.current
+    Column(
+        Modifier.clickable(role = Role.Button, onClickLabel = "Open dashboard", onClick = onClick).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CText(now.format(java.time.format.DateTimeFormatter.ofPattern("EEE dd MMM", Locale.ENGLISH)).uppercase(), size = 13.sp, color = c.textDim, family = CrimsonFonts.orbitron, spacing = 3.sp)
+        CText(
+            now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+            size = if (dot) 104.sp else 92.sp, color = c.text,
+            family = if (dot) CrimsonFonts.dots else CrimsonFonts.orbitron, weight = if (dot) FontWeight.Black else FontWeight.Normal, spacing = 2.sp,
+        )
+        if (battery != null) CText("${battery.percent}%" + if (battery.charging) "  ·  CHARGING" else "", size = 14.sp, color = c.accent, family = CrimsonFonts.dots, weight = FontWeight.Black)
+    }
+}
+
+@Composable
+fun FolderTile(folder: Folder, appsByKey: Map<String, AppEntry>, settings: LauncherSettings, iconSize: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = LocalCrimson.current
+    val apps = folder.apps.mapNotNull { appsByKey[it] }.take(4)
+    Column(
+        modifier.clickable(role = Role.Button, onClickLabel = "Open folder ${folder.name}", onClick = onClick).padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(iconSize).neonPlate(c.accent.copy(alpha = 0.6f), c.surface, remember { ChamferShape(9.dp, tl = true, tr = true, br = true, bl = false) }, glow = 0.3f).padding(5.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                apps.chunked(2).forEach { r ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { r.forEach { AppIcon(it, settings.iconStyle, (iconSize - 12.dp) / 2) } }
+                }
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        CText(folder.name, Modifier.fillMaxWidth(), size = 11.5.sp, color = c.text.copy(alpha = 0.85f), align = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+@Composable
+private fun StatusStrip(battery: BatteryInfo?, network: NetworkInfo, memory: MemoryInfo?, powerSave: Boolean, now: LocalDateTime, powerLabel: String) {
     val c = LocalCrimson.current
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,6 +224,7 @@ private fun StatusStrip(battery: BatteryInfo?, network: NetworkInfo, memory: Mem
             Indicator(if (network.validated) "LINK OK" else if (network.connected) "NO INTERNET" else "NO LINK", network.validated)
             if (battery?.charging == true) Indicator("CHG", true)
             if (powerSave) Indicator("SAVER", true, c.warn)
+            Indicator(powerLabel, true, if (powerLabel == "PERFORMANCE") c.accent else c.textDim)
             if (memory?.lowMemory == true) Indicator("LOW MEM", true, c.warn)
             if (network.metered && network.connected) Indicator("METERED", false)
         }
@@ -243,22 +314,33 @@ private fun MiniGauge(label: String, value: String, fraction: Float, sub: String
 }
 
 @Composable
-private fun CommandBar(onClick: () -> Unit) {
+private fun CommandBar(onClick: () -> Unit, onAssistant: (() -> Unit)?) {
     val c = LocalCrimson.current
     val shape = remember { ChamferShape(10.dp, tl = true, tr = false, br = true, bl = false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .neonPlate(c.accent, c.surface.copy(alpha = 0.85f), shape, glow = 0.7f)
-            .clickable(role = Role.Button, onClickLabel = "Open command interface", onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CText(">_", size = 15.sp, color = c.accent, family = CrimsonFonts.dots, weight = FontWeight.Black)
-        Spacer(Modifier.width(10.dp))
-        CText("ENTER COMMAND...", Modifier.weight(1f), size = 14.sp, color = c.textDim, family = CrimsonFonts.orbitron, spacing = 2.sp)
-        CText("AI", size = 11.sp, color = c.accent, family = CrimsonFonts.orbitron, weight = FontWeight.Bold, spacing = 2.sp)
+    Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .weight(1f)
+                .fillMaxSize()
+                .neonPlate(c.accent, c.surface.copy(alpha = 0.85f), shape, glow = 0.7f)
+                .clickable(role = Role.Button, onClickLabel = "Open search and commands", onClick = onClick)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CText(">_", size = 15.sp, color = c.accent, family = CrimsonFonts.dots, weight = FontWeight.Black)
+            Spacer(Modifier.width(10.dp))
+            CText("SEARCH OR COMMAND...", Modifier.weight(1f), size = 13.sp, color = c.textDim, family = CrimsonFonts.orbitron, spacing = 1.5.sp)
+        }
+        if (onAssistant != null) {
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .neonPlate(c.accent, c.accent.copy(alpha = 0.18f), remember { ChamferShape(10.dp, tl = false, tr = true, br = false, bl = true) }, glow = 1f)
+                    .clickable(role = Role.Button, onClickLabel = "Open AI assistant", onClick = onAssistant),
+                contentAlignment = Alignment.Center,
+            ) { CText("AI", size = 14.sp, color = c.text, family = CrimsonFonts.orbitron, weight = FontWeight.Bold, spacing = 1.sp) }
+        }
     }
 }
 
@@ -278,7 +360,7 @@ private fun Dock(dock: List<AppEntry>, settings: LauncherSettings, actions: Home
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 dock.forEach { app ->
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        AppTile(app, settings.iconStyle, (48 * settings.iconScale).dp, { actions.launch(app) }, { actions.longPress(app) }, showLabel = false)
+                        AppTile(app, settings.iconStyle, (48 * settings.iconScale).dp, { actions.launch(app) }, { actions.longPress(app) }, showLabel = false, gestures = actions.iconGestures(app))
                     }
                 }
             }
@@ -292,9 +374,9 @@ private fun NavStrip(actions: HomeActions) {
     val c = LocalCrimson.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         NavItem("APPS", "▲", actions.openDrawer)
-        NavItem("CMD", "▼", actions.openCommand)
-        NavItem("SYS", "◀", actions.openDashboard)
-        NavItem("FAV", "▶", actions.openFavourites)
+        NavItem("FIND", "▼", actions.openCommand)
+        NavItem("WGT", "◀", actions.openWidgets)
+        NavItem("SYS", "■", actions.openDashboard)
         NavItem("CFG", "◆", actions.openSettings)
     }
 }

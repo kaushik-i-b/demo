@@ -5,6 +5,7 @@ package com.crimson.launcher.ui.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -17,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.crimson.launcher.R
 import com.crimson.launcher.domain.LauncherSettings
 import com.crimson.launcher.domain.ThemePreset
+import com.crimson.launcher.domain.Typography
 
 @Immutable
 data class CrimsonColors(
@@ -34,7 +36,15 @@ data class CrimsonColors(
 
 val LocalCrimson = staticCompositionLocalOf { colorsFor(LauncherSettings()) }
 
-object CrimsonFonts {
+/** Global decoration multiplier (0 = no glow). Written by CrimsonTheme; read by neonPlate. */
+object ThemeRuntime {
+    @Volatile var glow: Float = 1f
+}
+
+@Immutable
+data class FontSet(val display: FontFamily, val body: FontFamily, val dots: FontFamily)
+
+private object Families {
     val orbitron = FontFamily(
         Font(R.font.orbitron, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
         Font(R.font.orbitron, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
@@ -51,17 +61,33 @@ object CrimsonFonts {
     )
 }
 
+fun fontSetFor(t: Typography) = when (t) {
+    Typography.TECH -> FontSet(Families.orbitron, Families.rajdhani, Families.dots)
+    Typography.DOT -> FontSet(Families.dots, Families.rajdhani, Families.dots)
+    Typography.CLEAN -> FontSet(FontFamily.SansSerif, FontFamily.SansSerif, Families.dots)
+}
+
+val LocalFontSet = staticCompositionLocalOf { fontSetFor(Typography.TECH) }
+
+/** Kept as the v0.2 name so existing screens follow the selected typography automatically. */
+object CrimsonFonts {
+    val orbitron: FontFamily @Composable @ReadOnlyComposable get() = LocalFontSet.current.display
+    val rajdhani: FontFamily @Composable @ReadOnlyComposable get() = LocalFontSet.current.body
+    val dots: FontFamily @Composable @ReadOnlyComposable get() = LocalFontSet.current.dots
+}
+
 fun hsvColor(hue: Float, s: Float = 1f, v: Float = 1f): Color = Color.hsv(((hue % 360f) + 360f) % 360f, s, v)
 
 fun colorsFor(s: LauncherSettings): CrimsonColors {
     val accent = if (s.theme == ThemePreset.CUSTOM) hsvColor(s.customHue) else Color(s.theme.argb)
-    val deep = if (s.theme == ThemePreset.CRIMSON) Color(0xFFB30032)
-    else lerp(accent, Color.Black, 0.35f)
+    val deep = if (s.theme == ThemePreset.CRIMSON) Color(0xFFB30032) else lerp(accent, Color.Black, 0.35f)
     return CrimsonColors(accent = accent, accentDeep = deep)
 }
 
 @Composable
-fun CrimsonTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
+fun CrimsonTheme(settings: LauncherSettings, decorative: Boolean = true, content: @Composable () -> Unit) {
     val colors = remember(settings.theme, settings.customHue) { colorsFor(settings) }
-    CompositionLocalProvider(LocalCrimson provides colors, content = content)
+    val fonts = remember(settings.typography) { fontSetFor(settings.typography) }
+    ThemeRuntime.glow = if (decorative) settings.glow else 0f
+    CompositionLocalProvider(LocalCrimson provides colors, LocalFontSet provides fonts, content = content)
 }

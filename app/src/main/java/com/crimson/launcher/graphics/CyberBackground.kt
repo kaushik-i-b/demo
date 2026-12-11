@@ -104,7 +104,7 @@ class CyberBackground(seed: Int = 7) {
         ensure(size, density)
         if (mode == BackgroundMode.STATIC) return
         val k = intensity.coerceIn(0f, 1f)
-        val time = if (animate) t else 0f
+        val time = if (animate && mode != BackgroundMode.GRID) t else 0f
 
         // Micro grid texture.
         drawPath(gridPath, accent.copy(alpha = 0.035f), style = hair)
@@ -126,6 +126,7 @@ class CyberBackground(seed: Int = 7) {
             drawLine(accent.copy(alpha = gAlpha * fade * 1.3f), Offset(0f, y), Offset(w, y), 1f * d)
         }
         drawLine(accent.copy(alpha = 0.25f * (0.5f + k)), Offset(0f, horizon), Offset(w, horizon), 1f * d)
+        if (mode == BackgroundMode.GRID) return // static: drawn once, never invalidated
 
         // Occasional scanning light.
         val cycle = 11f

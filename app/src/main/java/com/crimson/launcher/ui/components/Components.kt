@@ -101,11 +101,12 @@ fun Modifier.neonPlate(
     val s1 = Stroke(width = 7.dp.toPx())
     val s2 = Stroke(width = 3.dp.toPx())
     val s3 = Stroke(width = strokeWidth.toPx())
+    val g = glow * com.crimson.launcher.ui.theme.ThemeRuntime.glow
     onDrawBehind {
         drawPath(path, fill)
-        if (glow > 0f) {
-            drawPath(path, color.copy(alpha = 0.05f * glow), style = s1)
-            drawPath(path, color.copy(alpha = 0.14f * glow), style = s2)
+        if (g > 0f) {
+            drawPath(path, color.copy(alpha = (0.05f * g).coerceAtMost(1f)), style = s1)
+            drawPath(path, color.copy(alpha = (0.14f * g).coerceAtMost(1f)), style = s2)
         }
         drawPath(path, color.copy(alpha = 0.85f), style = s3)
     }
@@ -325,14 +326,15 @@ fun CrimsonSlider(
     }
 }
 
-/** Row of choice chips. */
+/** Wrapping row of choice chips: every option is visible (and reachable by accessibility). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun <T> ChoiceRow(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.lazy.LazyRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(options.size) { i ->
-            val o = options[i]
-            NeonButton(label(o), { onSelect(o) }, active = o == selected, compact = true)
-        }
+    androidx.compose.foundation.layout.FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { o -> NeonButton(label(o), { onSelect(o) }, active = o == selected, compact = true) }
     }
 }
-
