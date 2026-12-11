@@ -1,3 +1,3 @@
-51fa43c70d55e53777a87dd058645f72fc0e2fc8f24acd588e999f1a895dcdfa  out/Crimson-AI-v2.1.1-Full.aab
-1ff5c930ea40375fc33e414d4b8aa2b6912b8dd8b57ef9db2c000762338cbe01  out/Crimson-AI-v2.1.1-Full.apk
-188e84c382540b7ff94f7004356a9e431d0816430513d55c4f06e2ba54bc7b53  out/Crimson-AI-v2.1.1-Lite.apk
+08ac6f58edced242c5e430b58a565f23f0a8a0c2bbac46456518a4ffebda4abe  out/Crimson-AI-v2.1.1-Full.aab
+d6478159f3ed56a1552c4535a4a40cdd8cb9bf2c8a7c7712002c74a7c6821f5b  out/Crimson-AI-v2.1.1-Full.apk
+29a64f266afe09b42ae5a064de9e00064435cfd6a5a526ded13dbb5b579bfbcc  out/Crimson-AI-v2.1.1-Lite.apk

@@ -14,8 +14,8 @@ Daemon will be stopped at the end of the build
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preFullDebugBuild UP-TO-DATE
 > Task :app:generateFullDebugBuildConfig
-> Task :app:generateFullDebugResValues
 > Task :app:checkFullDebugAarMetadata
+> Task :app:generateFullDebugResValues
 > Task :app:mapFullDebugSourceSetPaths
 > Task :app:generateFullDebugResources
 > Task :app:packageFullDebugResources
@@ -26,30 +26,31 @@ Daemon will be stopped at the end of the build
 > Task :app:processFullDebugMainManifest
 > Task :app:processFullDebugManifest
 > Task :app:preFullDebugUnitTestBuild UP-TO-DATE
-> Task :app:javaPreCompileFullDebug
-> Task :app:javaPreCompileFullDebugUnitTest FROM-CACHE
 > Task :app:preLiteReleaseBuild UP-TO-DATE
+> Task :app:javaPreCompileFullDebug
+> Task :app:javaPreCompileFullDebugUnitTest
 > Task :app:mergeLiteReleaseJniLibFolders
-> Task :app:processFullDebugManifestForPackage
+> Task :app:buildKotlinToolingMetadata
 > Task :app:mergeLiteReleaseNativeLibs
+> Task :app:generateLiteReleaseBuildConfig
+> Task :app:processFullDebugManifestForPackage
+> Task :app:checkLiteReleaseAarMetadata
+> Task :app:checkLiteReleaseDuplicateClasses
 
 > Task :app:stripLiteReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so.
 
-> Task :app:buildKotlinToolingMetadata
-> Task :app:extractLiteReleaseNativeSymbolTables
-> Task :app:processFullDebugResources
-> Task :app:checkLiteReleaseDuplicateClasses
-> Task :app:mergeLiteReleaseNativeDebugMetadata NO-SOURCE
-> Task :app:generateLiteReleaseBuildConfig
-> Task :app:checkLiteReleaseAarMetadata
 > Task :app:generateLiteReleaseResValues
+> Task :app:extractLiteReleaseNativeSymbolTables
 > Task :app:mapLiteReleaseSourceSetPaths
+> Task :app:mergeLiteReleaseNativeDebugMetadata NO-SOURCE
 > Task :app:generateLiteReleaseResources
+> Task :app:processFullDebugResources
+> Task :app:mergeLiteReleaseResources
 > Task :app:packageLiteReleaseResources
 > Task :app:createLiteReleaseCompatibleScreenManifests
-> Task :app:extractDeepLinksLiteRelease FROM-CACHE
 > Task :app:parseLiteReleaseLocalResources
+> Task :app:extractDeepLinksLiteRelease FROM-CACHE
 > Task :app:processLiteReleaseMainManifest
 > Task :app:processLiteReleaseManifest
 > Task :app:javaPreCompileLiteRelease FROM-CACHE
@@ -61,11 +62,10 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:compileLiteReleaseShaders NO-SOURCE
 > Task :app:generateLiteReleaseAssets UP-TO-DATE
 > Task :app:mergeLiteReleaseAssets
-> Task :app:mergeLiteReleaseResources
 > Task :app:compressLiteReleaseAssets
 > Task :app:extractLiteReleaseVersionControlInfo
-> Task :app:collectLiteReleaseDependencies
 > Task :app:processLiteReleaseResources
+> Task :app:collectLiteReleaseDependencies
 > Task :app:sdkLiteReleaseDependencyData
 > Task :app:validateSigningLiteRelease
 > Task :app:writeLiteReleaseAppMetadata
@@ -78,9 +78,9 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:stripFullReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so.
 
-> Task :app:checkFullReleaseDuplicateClasses
 > Task :app:extractFullReleaseNativeSymbolTables FROM-CACHE
 > Task :app:mergeFullReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:checkFullReleaseDuplicateClasses
 > Task :app:generateFullReleaseBuildConfig
 > Task :app:checkFullReleaseAarMetadata
 > Task :app:generateFullReleaseResValues FROM-CACHE
@@ -126,16 +126,16 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:mergeLiteReleaseGeneratedProguardFiles
 > Task :app:processLiteReleaseJavaRes
 > Task :app:expandLiteReleaseArtProfileWildcards
-> Task :app:mergeLiteReleaseJavaResource
 > Task :app:compileFullReleaseJavaWithJavac
+> Task :app:mergeFullReleaseGeneratedProguardFiles
+> Task :app:processFullReleaseJavaRes
+> Task :app:mergeLiteReleaseJavaResource
+> Task :app:mergeFullReleaseJavaResource
 > Task :app:compileFullDebugUnitTestKotlin
+> Task :app:expandFullReleaseArtProfileWildcards
 > Task :app:compileFullDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processFullDebugUnitTestJavaRes
 > Task :app:testFullDebugUnitTest
-> Task :app:mergeFullReleaseGeneratedProguardFiles
-> Task :app:processFullReleaseJavaRes
-> Task :app:mergeFullReleaseJavaResource
-> Task :app:expandFullReleaseArtProfileWildcards
 > Task :app:minifyLiteReleaseWithR8
 > Task :app:compileLiteReleaseArtProfile
 > Task :app:shrinkLiteReleaseRes
@@ -159,7 +159,7 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:produceFullReleaseBundleIdeListingFile
 > Task :app:createFullReleaseBundleListingFileRedirect
 > Task :app:bundleFullRelease
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1797012841473.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1797015218566.json
 
-BUILD SUCCESSFUL in 3m 41s
-127 actionable tasks: 118 executed, 9 from cache
+BUILD SUCCESSFUL in 3m 36s
+127 actionable tasks: 119 executed, 8 from cache
