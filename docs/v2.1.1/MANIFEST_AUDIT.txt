@@ -1,0 +1,21 @@
+== LITE: out/Crimson-AI-v2.1.1-Lite.apk
+   package/versionCode/versionName: ('com.crimson.ai.lite', '22', '2.1.1-lite')   targetSdk: 35
+   permissions: android.permission.ACCESS_NETWORK_STATE, android.permission.ACCESS_NOTIFICATION_POLICY, android.permission.ACCESS_WIFI_STATE, android.permission.SET_WALLPAPER, android.permission.USE_BIOMETRIC, android.permission.WRITE_SETTINGS, com.android.alarm.permission.SET_ALARM, com.crimson.ai.lite.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION, com.nothing.ketchum.permission.ENABLE
+   protected bindings: android.permission.BIND_DREAM_SERVICE, android.permission.BIND_JOB_SERVICE, android.permission.BIND_QUICK_SETTINGS_TILE, android.permission.DUMP
+PASS  LITE: none of the never-allowed permissions (none present)
+PASS  LITE: no accessibility service
+PASS  LITE: no SMS permissions
+PASS  LITE: no NotificationListenerService (BIND_NOTIFICATION_LISTENER_SERVICE absent)
+PASS  LITE: no notification-listener intent filter
+PASS  LITE: no sensitive runtime/special permissions (none)
+PASS  LITE: separate application id (*.lite)
+== FULL: out/Crimson-AI-v2.1.1-Full.apk
+   package/versionCode/versionName: ('com.crimson.ai', '22', '2.1.1')   targetSdk: 35
+   permissions: android.permission.ACCESS_NETWORK_STATE, android.permission.ACCESS_NOTIFICATION_POLICY, android.permission.ACCESS_WIFI_STATE, android.permission.PACKAGE_USAGE_STATS, android.permission.READ_CALENDAR, android.permission.READ_CONTACTS, android.permission.READ_EXTERNAL_STORAGE, android.permission.READ_MEDIA_IMAGES, android.permission.READ_MEDIA_VIDEO, android.permission.READ_MEDIA_VISUAL_USER_SELECTED, android.permission.RECORD_AUDIO, android.permission.SET_WALLPAPER, android.permission.USE_BIOMETRIC, android.permission.WRITE_SETTINGS, com.android.alarm.permission.SET_ALARM, com.crimson.ai.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION, com.nothing.ketchum.permission.ENABLE
+   protected bindings: android.permission.BIND_DREAM_SERVICE, android.permission.BIND_JOB_SERVICE, android.permission.BIND_NOTIFICATION_LISTENER_SERVICE, android.permission.BIND_QUICK_SETTINGS_TILE, android.permission.DUMP
+PASS  FULL: none of the never-allowed permissions (none present)
+PASS  FULL: no accessibility service
+PASS  FULL: no SMS permissions
+PASS  FULL: optional notification listener present (user must grant access)
+
+RESULT: OK
