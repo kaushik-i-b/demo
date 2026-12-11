@@ -353,6 +353,16 @@ private fun CategoriesLayout(
         contentPadding = PaddingValues(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (!editing) extras(data, settings, size, a)
+        if (editing) item(key = "edit_tools", span = { GridItemSpan(maxLineSpan) }) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NeonButton("+ NEW CATEGORY", { creating = true }, compact = true)
+                    NeonButton("RESTORE BUILT-INS", a.restoreBuiltIns, compact = true)
+                }
+                Spacer(Modifier.height(6.dp))
+                CText("LONG-PRESS AND DRAG AN APP ONTO A CATEGORY HEADER TO MOVE IT", size = 10.sp, color = LocalCrimson.current.textDim, spacing = 0.6.sp, maxLines = 2)
+            }
+        }
         sections.forEachIndexed { i, sec ->
             item(key = "h_" + sec.id, span = { GridItemSpan(maxLineSpan) }) {
                 CategoryHeader(sec, editing, first = i == 0, last = i == sections.lastIndex, a, { renaming = sec.id },
@@ -372,12 +382,6 @@ private fun CategoriesLayout(
                         )
                     } else Modifier
                 Box(dragMod) { AppTile(app, settings.iconStyle, size, { if (!editing) a.launch(app) }, { if (!editing) a.longPress(app) }, pinned = app.key in settings.favorites) }
-            }
-        }
-        if (editing) item(key = "edit_tools", span = { GridItemSpan(maxLineSpan) }) {
-            Row(Modifier.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NeonButton("+ NEW CATEGORY", { creating = true }, compact = true)
-                NeonButton("RESTORE BUILT-INS", a.restoreBuiltIns, compact = true)
             }
         }
         if (!editing) privateSection(data, settings, size, a)

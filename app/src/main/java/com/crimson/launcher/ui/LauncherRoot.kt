@@ -480,7 +480,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                             removeFromFolder = { inFolder?.let { vm.removeFromFolder(menuApp.key, it.id) }; menuKey = null },
                             packIcons = { settings.icons.iconPack?.let { vm.iconPacks.drawableNames(it) }.orEmpty() },
                             setPackIcon = { n -> vm.setOverride(menuApp.key) { it.copy(packIcon = n) }; menuKey = null },
-                            categories = com.crimson.launcher.domain.DrawerModel.order(settings.drawer).map { it to com.crimson.launcher.domain.DrawerModel.title(it, settings.drawer) },
+                            categories = com.crimson.launcher.domain.DrawerModel.order(settings.drawer).sortedBy { if (it.startsWith(com.crimson.launcher.domain.DrawerModel.CUSTOM_PREFIX)) 0 else 1 }.map { it to com.crimson.launcher.domain.DrawerModel.title(it, settings.drawer) },
                             currentCategory = com.crimson.launcher.domain.DrawerModel.categoryOf(menuApp, settings.drawer),
                             categoryOverridden = menuApp.key in settings.drawer.overrides,
                             assignCategory = { id -> vm.assignCategory(menuApp.key, id); menuKey = null },

@@ -64,8 +64,9 @@ adb shell settings put global low_power 1; sleep 3
 check "HOME RENDERS" "SEARCH OR COMMAND"
 for attempt in 1 2; do
   adb shell input swipe $CX $((H*58/100)) $CX $((H*22/100)) 250; sleep 3
-  if has "SEARCH APPS"; then echo "SWIPE UP -> DRAWER (attempt $attempt): PASS" >> "$R"; shot 03-drawer; back; break; else echo "SWIPE UP -> DRAWER (attempt $attempt): FAIL" >> "$R"; fi
+  if has "SMART CATEGORIES"; then echo "SWIPE UP -> DRAWER (attempt $attempt): PASS" >> "$R"; shot 03-drawer; back; break; else echo "SWIPE UP -> DRAWER (attempt $attempt): FAIL" >> "$R"; fi
 done
+adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell input swipe $CX $((H*30/100)) $CX $((H*62/100)) 250; sleep 3
 check "SWIPE DOWN -> SEARCH" "OFFLINE · ON-DEVICE"
 adb shell input text "open%scalc"; sleep 2; check "COMMAND SUGGESTS CALCULATOR" "OPEN CALCULATOR"; shot 04-command
@@ -102,7 +103,7 @@ tap_text "+ new category"; sleep 2; tap_text "name (e.g."; adb shell input text 
 check "CUSTOM CATEGORY CREATED" "DAILY"; shot 03f-drawer-edit
 tap_exact "DONE"; sleep 1
 tap_text "search apps"; adb shell input text "chrom"; sleep 2
-tap_text "chrome" long; tap_text "category:"; sleep 1; tap_text "□ daily"; sleep 2
+tap_text "chrome" long; tap_text "category:"; sleep 1; tap_text "□ daily"; sleep 2; shot 03g0-category-menu
 tap_text "chrome" long; check "USER CATEGORY OVERRIDE APPLIED" "CATEGORY: DAILY (YOURS)"; shot 03g-override
 tap_text "move to private folder"; sleep 2
 check "PRIVATE APP HIDDEN FROM DRAWER SEARCH" "NO MATCHING APPS"
