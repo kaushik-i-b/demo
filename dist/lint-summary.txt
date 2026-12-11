@@ -1,9 +1,0 @@
-   1  Error        ProduceStateDoesNotAssignValue
-   2  Information  AutoboxingStateCreation
-   1  Warning      DataExtractionRules
-   1  Warning      ExportedService
-   6  Warning      GradleDependency
-   6  Warning      ObsoleteSdkInt
-   1  Warning      OldTargetApi
-   1  Warning      SetTextI18n
-ERROR ProduceStateDoesNotAssignValue /home/runner/work/demo/demo/app/src/main/java/com/crimson/launcher/ui/LauncherRoot.kt 500 produceState calls should assign `value` inside the producer lambda
