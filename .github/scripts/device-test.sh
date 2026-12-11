@@ -3,7 +3,7 @@
 # screenshot each screen, test persistence across process death, collect crashes.
 set -x
 OUT=dist/device; rm -rf "$OUT"; mkdir -p "$OUT"
-APK=out/Crimson-AI-v2.0-dev.apk
+APK=out/Crimson-AI-v2.1-dev.apk
 PKG=com.crimson.launcher.dev
 ACT=$PKG/com.crimson.launcher.MainActivity
 R="$OUT/results.txt"; : > "$R"

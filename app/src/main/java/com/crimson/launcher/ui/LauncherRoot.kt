@@ -129,7 +129,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
 
     var panel by rememberSaveable { mutableStateOf(Panel.HOME) }
     var drawerQuery by rememberSaveable { mutableStateOf("") }
-    var drawerCategory by rememberSaveable { mutableStateOf<AppCategory?>(null) }
+    var drawerCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var drawerFocus by remember { mutableStateOf(false) }
     var menuKey by rememberSaveable { mutableStateOf<String?>(null) }
     var folderId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -176,7 +176,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
     fun execute(action: CommandAction) {
         keyboard?.hide()
         when (action) {
-            is CommandAction.SearchApps -> { drawerQuery = action.query; drawerCategory = action.category; drawerFocus = false; panel = Panel.DRAWER }
+            is CommandAction.SearchApps -> { drawerQuery = action.query; drawerCategory = action.category?.name; drawerFocus = false; panel = Panel.DRAWER }
             CommandAction.ShowBattery, CommandAction.OpenDashboard -> panel = Panel.DASHBOARD
             CommandAction.OpenLauncherSettings -> panel = Panel.SETTINGS
             CommandAction.OpenDrawer -> { drawerQuery = ""; drawerCategory = null; panel = Panel.DRAWER }
@@ -339,15 +339,41 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
 
                 AnimatedVisibility(panel == Panel.DRAWER, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) {
                     val recents = remember(settings.recents, appsByKey) { settings.recents.mapNotNull { appsByKey[it] } }
-                    DrawerScreen(
-                        apps = apps, recents = recents, settings = settings,
+                    val frequent by vm.frequentApps.collectAsStateWithLifecycle()
+                    val privateApps by vm.privateApps.collectAsStateWithLifecycle()
+                    val privateUnlocked by vm.privateUnlocked.collectAsStateWithLifecycle()
+                    val now0 = remember { System.currentTimeMillis() }
+                    LaunchedEffect(Unit) { vm.refreshUsage() }
+                    val activity = context as? android.app.Activity
+                    com.crimson.launcher.ui.drawer.DrawerScreen(
+                        data = com.crimson.launcher.ui.drawer.DrawerData(
+                            apps = apps, recents = recents, frequent = frequent,
+                            newlyInstalled = remember(apps) { com.crimson.launcher.domain.DrawerModel.recentlyInstalled(apps, now0) },
+                            privateApps = privateApps, privateUnlocked = privateUnlocked,
+                        ),
+                        settings = settings,
                         query = drawerQuery, onQuery = { drawerQuery = it },
-                        category = drawerCategory, onCategory = { drawerCategory = it },
+                        categoryId = drawerCategory, onCategory = { drawerCategory = it },
                         focusSearch = drawerFocus,
-                        onLaunch = { launch(it) },
-                        onLongPress = { buzz(); menuKey = it.key },
-                        onRunAsCommand = { q -> vm.suggest(q).firstOrNull()?.let { execute(it.action) } ?: vm.toast("NO COMMAND MATCHED") },
-                        onClose = { goHome() },
+                        a = com.crimson.launcher.ui.drawer.DrawerActions(
+                            launch = { launch(it) },
+                            longPress = { buzz(); menuKey = it.key },
+                            runAsCommand = { q -> vm.suggest(q).firstOrNull()?.let { execute(it.action) } ?: vm.toast("NO COMMAND MATCHED") },
+                            searchEverything = { q -> vm.searchQuery.value = q; drawerQuery = ""; panel = Panel.COMMAND },
+                            close = { goHome() },
+                            setLayout = { l -> vm.updateSettings { it.copy(drawer = it.drawer.copy(layout = l)) } },
+                            assign = { k, id -> vm.assignCategory(k, id); buzz() },
+                            rename = vm::renameCategory,
+                            create = vm::createCategory,
+                            delete = vm::deleteCategory,
+                            move = vm::moveCategory,
+                            restoreBuiltIns = { vm.restoreCategories() },
+                            unlockPrivate = {
+                                if (!settings.drawer.privateRequiresAuth || activity == null) vm.privateUnlocked.value = true
+                                else com.crimson.launcher.launcher.PrivateAuth.authenticate(activity) { ok, msg -> if (ok) vm.privateUnlocked.value = true else msg?.let { vm.toast(it) } }
+                            },
+                            lockPrivate = { vm.lockPrivate() },
+                        ),
                     )
                 }
                 AnimatedVisibility(panel == Panel.COMMAND, enter = enter(SwipeDirection.DOWN), exit = exit(SwipeDirection.DOWN)) {
@@ -454,6 +480,12 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                             removeFromFolder = { inFolder?.let { vm.removeFromFolder(menuApp.key, it.id) }; menuKey = null },
                             packIcons = { settings.icons.iconPack?.let { vm.iconPacks.drawableNames(it) }.orEmpty() },
                             setPackIcon = { n -> vm.setOverride(menuApp.key) { it.copy(packIcon = n) }; menuKey = null },
+                            categories = com.crimson.launcher.domain.DrawerModel.order(settings.drawer).map { it to com.crimson.launcher.domain.DrawerModel.title(it, settings.drawer) },
+                            currentCategory = com.crimson.launcher.domain.DrawerModel.categoryOf(menuApp, settings.drawer),
+                            categoryOverridden = menuApp.key in settings.drawer.overrides,
+                            assignCategory = { id -> vm.assignCategory(menuApp.key, id); menuKey = null },
+                            isPrivate = menuApp.key in settings.drawer.privateApps,
+                            togglePrivate = { vm.togglePrivate(menuApp.key); menuKey = null; vm.toast(if (menuApp.key in settings.drawer.privateApps) "REMOVED FROM PRIVATE FOLDER" else "MOVED TO PRIVATE FOLDER") },
                             dismiss = { menuKey = null },
                         ),
                     )

@@ -94,9 +94,15 @@ class AppMenuActions(
     val packIcons: () -> List<String>,
     val setPackIcon: (String?) -> Unit,
     val dismiss: () -> Unit,
+    val categories: List<Pair<String, String>> = emptyList(),
+    val currentCategory: String? = null,
+    val categoryOverridden: Boolean = false,
+    val assignCategory: (String?) -> Unit = {},
+    val isPrivate: Boolean = false,
+    val togglePrivate: () -> Unit = {},
 )
 
-private enum class MenuPage { MAIN, RENAME, FOLDER, ICON }
+private enum class MenuPage { MAIN, RENAME, FOLDER, ICON, CATEGORY }
 
 @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // assigned unconditionally; lint false positive
 @Composable
@@ -136,9 +142,16 @@ fun AppActionSheet(app: AppEntry, style: IconStyle, state: AppMenuState, a: AppM
                 if (state.inFolder != null) SheetAction("REMOVE FROM FOLDER \"${state.inFolder.name}\"", a.removeFromFolder)
                 else SheetAction("ADD TO FOLDER", { page = MenuPage.FOLDER })
                 SheetAction("RENAME", { page = MenuPage.RENAME })
+                if (a.categories.isNotEmpty()) SheetAction("CATEGORY: " + (a.categories.firstOrNull { it.first == a.currentCategory }?.second ?: "—") + if (a.categoryOverridden) " (YOURS)" else " (AUTO)", { page = MenuPage.CATEGORY })
+                SheetAction(if (a.isPrivate) "REMOVE FROM PRIVATE FOLDER" else "MOVE TO PRIVATE FOLDER", a.togglePrivate)
                 if (state.iconPack != null) SheetAction("CHANGE ICON (ICON PACK)", { page = MenuPage.ICON })
                 SheetAction("HIDE FROM DRAWER", a.hide)
                 SheetAction("APP INFO", a.appInfo)
+            }
+            MenuPage.CATEGORY -> Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+                SheetAction("AUTOMATIC (CRIMSON CLASSIFIER)", { a.assignCategory(null) })
+                a.categories.forEach { (id, title) -> SheetAction((if (id == a.currentCategory) "■ " else "□ ") + title, { a.assignCategory(id) }) }
+                NeonButton("BACK", { page = MenuPage.MAIN }, compact = true)
             }
             MenuPage.RENAME -> {
                 var text by remember { mutableStateOf(state.alias ?: app.label) }

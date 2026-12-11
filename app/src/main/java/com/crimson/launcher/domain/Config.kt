@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
  * The whole launcher configuration. Persisted as versioned JSON (DataStore) and used
  * directly for backup / theme export. Every field has a default so older JSON keeps loading.
  */
-const val CONFIG_SCHEMA = 2
+const val CONFIG_SCHEMA = 3
 
 @Serializable
 enum class ThemePreset(val title: String, val argb: Long) {
@@ -196,6 +196,41 @@ data class ProfileSettings(
 )
 
 @Serializable
+enum class DrawerLayout(val title: String) {
+    GRID("GRID"), CATEGORIES("SMART CATEGORIES"), LIST("A–Z LIST"), SEARCH_FIRST("SEARCH-FIRST"), ONE_HANDED("ONE-HANDED"), FOLDERS("CATEGORY FOLDERS"),
+}
+
+@Serializable enum class DrawerBackground(val title: String) { THEME("THEME"), AMOLED("AMOLED"), TRANSLUCENT("TRANSLUCENT"), PHOTO("PHOTO") }
+
+@Serializable data class CustomCategory(val id: String, val name: String)
+
+@Serializable
+data class DrawerSettings(
+    val layout: DrawerLayout = DrawerLayout.CATEGORIES,
+    /** Category ids in display order: AppCategory names or "c:<id>" for custom categories. */
+    val categoryOrder: List<String> = emptyList(),
+    val renames: Map<String, String> = emptyMap(),
+    val custom: List<CustomCategory> = emptyList(),
+    /** Built-in categories the user removed (their apps fall back to UNCATEGORIZED). */
+    val deleted: List<String> = emptyList(),
+    /** app key -> category id. Survives reinstalls of the app; wins over automatic classification. */
+    val overrides: Map<String, String> = emptyMap(),
+    val showFrequent: Boolean = true,
+    val showRecentInstalls: Boolean = true,
+    /** Rank "frequent" with Android usage stats (needs Usage access) instead of Crimson's own counts. */
+    val useUsageAccess: Boolean = false,
+    val separateWork: Boolean = true,
+    val fastScroll: Boolean = true,
+    val background: DrawerBackground = DrawerBackground.THEME,
+    val backgroundAlpha: Float = 0.97f,
+    val swipeDownToClose: Boolean = true,
+    val autoKeyboard: Boolean = false,
+    /** Apps kept in Crimson's private folder (hidden in drawer/search/home until unlocked). */
+    val privateApps: List<String> = emptyList(),
+    val privateRequiresAuth: Boolean = true,
+)
+
+@Serializable
 data class LauncherSettings(
     val schema: Int = CONFIG_SCHEMA,
     // Look
@@ -233,6 +268,7 @@ data class LauncherSettings(
     val dock: List<String>? = null,
     val widgetPages: List<WidgetPage> = listOf(WidgetPage(listOf(WidgetSlot("w-clock", crimson = CrimsonWidget.CLOCK, spanY = 2), WidgetSlot("w-sys", crimson = CrimsonWidget.SYSTEM, spanY = 2)))),
     val appOverrides: Map<String, AppOverride> = emptyMap(),
+    val drawer: DrawerSettings = DrawerSettings(),
     // Local, personal: never exported
     val recents: List<String> = emptyList(),
     val launchCounts: Map<String, Int> = emptyMap(),

@@ -19,8 +19,8 @@ android {
         applicationId = "com.crimson.launcher"
         minSdk = 29
         targetSdk = 35
-        versionCode = 20
-        versionName = "2.0.0"
+        versionCode = 21
+        versionName = "2.1.0"
         buildConfigField("boolean", "GLYPH_SDK", hasGlyphSdk.toString())
         resValue("string", "app_name", "Crimson AI")
     }
@@ -29,7 +29,7 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            resValue("string", "app_name", "Crimson v2 Debug")
+            resValue("string", "app_name", "Crimson v2.1 Debug")
         }
         release {
             isMinifyEnabled = true
@@ -38,14 +38,14 @@ android {
             // CI signs with its cached CI keystore. No keys are committed.
             signingConfig = signingConfigs.getByName("debug")
         }
-        // Optimised, separately installable development build (Crimson-AI-v2.0-dev.apk).
+        // Optimised, separately installable development build (Crimson-AI-v2.1-dev.apk).
         // Different applicationId, so the existing Crimson install stays as a fallback.
         create("dev") {
             initWith(getByName("release"))
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             matchingFallbacks += listOf("release")
-            resValue("string", "app_name", "Crimson v2 Dev")
+            resValue("string", "app_name", "Crimson v2.1 Dev")
         }
     }
 

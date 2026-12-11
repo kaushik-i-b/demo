@@ -63,28 +63,46 @@ class AppRepository(private val context: Context) {
         loadJob = scope.launch { load() }
     }
 
+    private val userManager = context.getSystemService(android.os.UserManager::class.java)
+    private val users = ConcurrentHashMap<Long, UserHandle>()
+
+    /** Personal profile + any work/managed profile visible to the launcher. */
+    private fun profiles(): List<UserHandle> =
+        runCatching { launcherApps.profiles }.getOrNull()?.takeIf { it.isNotEmpty() } ?: listOf(Process.myUserHandle())
+
+    private fun serial(u: UserHandle): Long =
+        if (u == Process.myUserHandle()) 0L else runCatching { userManager?.getSerialNumberForUser(u) ?: -1L }.getOrDefault(-1L)
+
     private fun load() {
-        val list = runCatching { launcherApps.getActivityList(null, Process.myUserHandle()) }.getOrDefault(emptyList())
         val map = HashMap<String, LauncherActivityInfo>()
-        val entries = list.asSequence()
-            .filter { it.componentName.packageName != context.packageName }
-            .mapNotNull { info ->
+        val installTimes = HashMap<String, Long>()
+        val pm = context.packageManager
+        val entries = profiles().flatMap { user ->
+            val ser = serial(user)
+            users[ser] = user
+            val list = runCatching { launcherApps.getActivityList(null, user) }.getOrDefault(emptyList())
+            list.mapNotNull { info ->
                 val cn = info.componentName
-                val key = cn.flattenToString()
+                if (cn.packageName == context.packageName && ser == 0L) return@mapNotNull null
+                val key = cn.flattenToString() + if (ser != 0L) "#u$ser" else ""
                 if (map.containsKey(key)) return@mapNotNull null
                 map[key] = info
                 val label = runCatching { info.label?.toString() }.getOrNull()?.takeIf { it.isNotBlank() } ?: cn.packageName
                 val ai = info.applicationInfo
+                val installed = installTimes.getOrPut(cn.packageName) {
+                    runCatching { pm.getPackageInfo(cn.packageName, 0).firstInstallTime }.getOrDefault(info.firstInstallTime)
+                }
                 AppEntry(
                     key = key,
                     label = label,
                     packageName = cn.packageName,
                     className = cn.className,
                     category = Categorizer.categorize(label, cn.packageName, hint(ai), (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0),
+                    installTime = installed,
+                    userSerial = ser,
                 )
             }
-            .sortedBy { it.label.lowercase() }
-            .toList()
+        }.sortedBy { it.label.lowercase() }
         infos.clear()
         infos.putAll(map)
         _apps.value = entries
@@ -92,17 +110,23 @@ class AppRepository(private val context: Context) {
 
     private fun hint(ai: ApplicationInfo): CategoryHint = when (ai.category) {
         ApplicationInfo.CATEGORY_GAME -> CategoryHint.GAME
-        ApplicationInfo.CATEGORY_AUDIO, ApplicationInfo.CATEGORY_VIDEO, ApplicationInfo.CATEGORY_IMAGE -> CategoryHint.MEDIA
-        ApplicationInfo.CATEGORY_SOCIAL, ApplicationInfo.CATEGORY_NEWS -> CategoryHint.SOCIAL
+        ApplicationInfo.CATEGORY_AUDIO -> CategoryHint.AUDIO
+        ApplicationInfo.CATEGORY_VIDEO -> CategoryHint.VIDEO
+        ApplicationInfo.CATEGORY_IMAGE -> CategoryHint.IMAGE
+        ApplicationInfo.CATEGORY_SOCIAL -> CategoryHint.SOCIAL
+        ApplicationInfo.CATEGORY_NEWS -> CategoryHint.NEWS
+        ApplicationInfo.CATEGORY_MAPS -> CategoryHint.MAPS
         ApplicationInfo.CATEGORY_PRODUCTIVITY -> CategoryHint.PRODUCTIVITY
-        ApplicationInfo.CATEGORY_MAPS, ApplicationInfo.CATEGORY_ACCESSIBILITY -> CategoryHint.TOOLS
+        ApplicationInfo.CATEGORY_ACCESSIBILITY -> CategoryHint.ACCESSIBILITY
         else -> CategoryHint.NONE
     }
+
+    fun userFor(app: AppEntry): UserHandle = users[app.userSerial] ?: Process.myUserHandle()
 
     fun info(key: String): LauncherActivityInfo? = infos[key]
 
     fun launch(app: AppEntry, bounds: Rect? = null): Boolean = runCatching {
-        launcherApps.startMainActivity(ComponentName(app.packageName, app.className), Process.myUserHandle(), bounds, null)
+        launcherApps.startMainActivity(ComponentName(app.packageName, app.className), userFor(app), bounds, null)
         true
     }.getOrDefault(false)
 
@@ -138,7 +162,7 @@ class AppRepository(private val context: Context) {
     }.getOrDefault(false)
 
     fun openAppInfo(app: AppEntry): Boolean = runCatching {
-        launcherApps.startAppDetailsActivity(ComponentName(app.packageName, app.className), Process.myUserHandle(), null, null)
+        launcherApps.startAppDetailsActivity(ComponentName(app.packageName, app.className), userFor(app), null, null)
         true
     }.getOrDefault(false)
 }

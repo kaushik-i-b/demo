@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         Modules.onStop(vm)
+        vm.lockPrivate()
         super.onStop()
     }
 

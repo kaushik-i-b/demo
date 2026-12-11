@@ -6,7 +6,7 @@ object Profiles {
         ProfileId.GAMING to ProfileSpec(power = PowerMode.PERFORMANCE, animatedHud = false, background = BackgroundMode.STATIC, aiEnabled = false, hiddenCategories = emptyList(), haptics = true),
         ProfileId.PRODUCTIVITY to ProfileSpec(power = PowerMode.BALANCED, hiddenCategories = listOf(AppCategory.GAMES), searchContacts = true, aiEnabled = true),
         ProfileId.SLEEP to ProfileSpec(power = PowerMode.SAVER, background = BackgroundMode.STATIC, animatedHud = false, aiEnabled = false, glyph = false,
-            hiddenCategories = listOf(AppCategory.GAMES, AppCategory.SOCIAL, AppCategory.MEDIA), haptics = false),
+            hiddenCategories = listOf(AppCategory.GAMES, AppCategory.SOCIAL, AppCategory.ENTERTAINMENT), haptics = false),
         ProfileId.TRAVEL to ProfileSpec(power = PowerMode.BALANCED, searchMedia = true, aiEnabled = true, hiddenCategories = emptyList()),
         ProfileId.PRIVACY to ProfileSpec(searchContacts = false, searchMedia = false, aiEnabled = false, searchHistory = false, hiddenCategories = listOf(AppCategory.FINANCE, AppCategory.SOCIAL)),
         ProfileId.ENDURANCE to ProfileSpec(power = PowerMode.ULTRA),

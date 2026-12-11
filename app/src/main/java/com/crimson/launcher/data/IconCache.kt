@@ -103,7 +103,7 @@ class IconCache(private val context: Context, private val apps: AppRepository, p
                     ?: packs.forComponent(pack, cn.packageName, cn.className, density)
                 if (drawable != null) return Icon(renderWhole(drawable), false)
             }
-            return Icon(renderWhole(info.getIcon(density) ?: return null), false)
+            return Icon(renderWhole((if (key.contains("#u")) info.getBadgedIcon(density) else info.getIcon(density)) ?: return null), false)
         }
         val drawable = info.getIcon(density) ?: return null
         val mask: Icon = run {

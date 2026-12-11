@@ -2,69 +2,81 @@ package com.crimson.launcher.domain
 
 /** A launchable activity. Pure Kotlin so the command engine can be unit tested. */
 data class AppEntry(
-    /** "package/fully.qualified.Class" — same format v0.1 used for favourites. */
+    /** "package/fully.qualified.Class" (+ "#u<serial>" for work-profile apps) — v0.1-compatible for the main profile. */
     val key: String,
     val label: String,
     val packageName: String,
     val className: String,
     val category: AppCategory,
-)
+    /** First install time (ms) when known; 0 otherwise. */
+    val installTime: Long = 0L,
+    /** 0 = personal profile; otherwise the work/managed profile's serial number. */
+    val userSerial: Long = 0L,
+) {
+    val isWork: Boolean get() = userSerial != 0L
+}
 
 data class ShortcutEntry(val id: String, val packageName: String, val label: String)
 
-enum class AppCategory(val title: String) {
+/**
+ * Built-in categories. MEDIA / TOOLS / OTHER are v2.0 names kept only so older configs and backups
+ * still decode; [canonical] maps them to their v2.1 replacements and they are never assigned.
+ */
+enum class AppCategory(val title: String, val legacy: Boolean = false) {
+    COMMUNICATION("COMMUNICATION"),
     SOCIAL("SOCIAL"),
-    MEDIA("MEDIA"),
-    GAMES("GAMES"),
     FINANCE("FINANCE"),
-    PRODUCTIVITY("WORK"),
-    TOOLS("TOOLS"),
-    OTHER("OTHER"),
+    SHOPPING("SHOPPING"),
+    PRODUCTIVITY("PRODUCTIVITY"),
+    AI("AI"),
+    DEVELOPMENT("DEVELOPMENT"),
+    ENTERTAINMENT("ENTERTAINMENT"),
+    PHOTOGRAPHY("PHOTOGRAPHY"),
+    TRAVEL("TRAVEL"),
+    HEALTH("HEALTH"),
+    UTILITIES("UTILITIES"),
+    GAMES("GAMES"),
+    SYSTEM("SYSTEM"),
+    UNCATEGORIZED("UNCATEGORIZED"),
+    MEDIA("MEDIA", legacy = true),
+    TOOLS("TOOLS", legacy = true),
+    OTHER("OTHER", legacy = true);
+
+    val canonical: AppCategory get() = when (this) { MEDIA -> ENTERTAINMENT; TOOLS -> UTILITIES; OTHER -> UNCATEGORIZED; else -> this }
+
+    companion object {
+        val visible: List<AppCategory> = entries.filter { !it.legacy }
+    }
 }
 
 /** Coarse hint taken from ApplicationInfo.category, mapped in the data layer. */
-enum class CategoryHint { GAME, MEDIA, SOCIAL, PRODUCTIVITY, TOOLS, NONE }
+enum class CategoryHint { GAME, AUDIO, VIDEO, IMAGE, SOCIAL, NEWS, MAPS, PRODUCTIVITY, ACCESSIBILITY, NONE }
 
+/**
+ * Deterministic categorisation, in order of trust:
+ *  1. user override (applied by the caller), 2. bundled package database (exact, then prefix),
+ *  3. Android's ApplicationInfo.category, 4. a few strict rules (banking packages, system apps).
+ * Anything else is UNCATEGORIZED — Crimson does not guess from app names.
+ */
 object Categorizer {
-    private val financeWords = listOf(
-        "bank", "banking", "pay", "upi", "wallet", "finance", "money", "credit", "loan",
-        "invest", "trading", "stock", "mutual", "broker", "card", "insurance", "tax",
-        "hdfc", "icici", "sbi", "yono", "axis", "kotak", "paytm", "phonepe", "gpay", "bhim",
-        "zerodha", "kite", "groww", "upstox", "cred", "emirates nbd", "enbd", "revolut", "wise",
-        "paisa", "fi money", "jupiter", "slice", "amex", "citi", "hsbc", "barclays", "chase",
-    )
-    private val financePackages = listOf(
-        "com.google.android.apps.nbu.paisa", "net.one97.paytm", "com.phonepe", "com.sbi",
-        "com.snapwork.hdfc", "com.csam.icici", "com.axis", "com.msf.kbank", "com.zerodha",
-        "com.nextbillion.groww", "com.dreamplug.androidapp", "in.org.npci.upiapp",
-    )
-    private val socialWords = listOf("whatsapp", "telegram", "signal", "instagram", "facebook", "messenger", "snapchat", "twitter", "threads", "linkedin", "discord", "reddit")
-    private val mediaWords = listOf("music", "spotify", "youtube", "netflix", "prime video", "photos", "gallery", "camera", "podcast", "video", "player", "hotstar", "jiocinema")
-    private val workWords = listOf("mail", "gmail", "outlook", "calendar", "docs", "sheets", "slides", "drive", "notion", "slack", "teams", "zoom", "meet", "office", "word", "excel", "keep", "notes", "todo", "tasks", "github", "claude", "chatgpt", "gemini")
-    private val toolWords = listOf("settings", "calculator", "clock", "files", "file manager", "contacts", "phone", "dialer", "messages", "browser", "chrome", "firefox", "maps", "weather", "recorder", "compass", "torch", "flashlight", "play store", "store")
-
     fun categorize(label: String, packageName: String, hint: CategoryHint, isSystem: Boolean): AppCategory {
-        val l = " ${label.lowercase()} "
         val p = packageName.lowercase()
-        if (financePackages.any { p.startsWith(it) } || financeWords.any { l.contains(" $it") || p.contains(it.replace(" ", "")) && it.length >= 4 }) {
-            return AppCategory.FINANCE
-        }
+        PackageCategories.exact[p]?.let { return it }
+        PackageCategories.prefixes.firstOrNull { (prefix, _) -> p.startsWith(prefix) }?.let { return it.second }
         when (hint) {
             CategoryHint.GAME -> return AppCategory.GAMES
+            CategoryHint.AUDIO, CategoryHint.VIDEO, CategoryHint.NEWS -> return AppCategory.ENTERTAINMENT
+            CategoryHint.IMAGE -> return AppCategory.PHOTOGRAPHY
             CategoryHint.SOCIAL -> return AppCategory.SOCIAL
-            CategoryHint.MEDIA -> return AppCategory.MEDIA
+            CategoryHint.MAPS -> return AppCategory.TRAVEL
             CategoryHint.PRODUCTIVITY -> return AppCategory.PRODUCTIVITY
-            CategoryHint.TOOLS -> return AppCategory.TOOLS
+            CategoryHint.ACCESSIBILITY -> return AppCategory.UTILITIES
             CategoryHint.NONE -> Unit
         }
-        return when {
-            socialWords.any { l.contains(it) } -> AppCategory.SOCIAL
-            mediaWords.any { l.contains(it) } -> AppCategory.MEDIA
-            workWords.any { l.contains(it) } -> AppCategory.PRODUCTIVITY
-            toolWords.any { l.contains(it) } -> AppCategory.TOOLS
-            isSystem -> AppCategory.TOOLS
-            else -> AppCategory.OTHER
-        }
+        // Strict finance rule: package names of banks / payment apps, never app labels.
+        if (PackageCategories.financeTokens.any { t -> p.split('.').any { it == t || it.startsWith(t) } }) return AppCategory.FINANCE
+        if (isSystem) return AppCategory.SYSTEM
+        return AppCategory.UNCATEGORIZED
     }
 }
 

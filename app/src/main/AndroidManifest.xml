@@ -18,6 +18,10 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Normal permission: lets "start a timer" hand off to the Clock app. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Private folder unlock (platform BiometricPrompt; falls back to screen lock). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Optional special access, granted by the user in Settings, for "frequent apps". -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <!-- Glyph Matrix (Nothing phones only; ignored elsewhere). -->
     <uses-permission android:name="com.nothing.ketchum.permission.ENABLE" />
 

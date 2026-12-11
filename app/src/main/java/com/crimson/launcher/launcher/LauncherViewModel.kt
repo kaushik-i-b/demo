@@ -69,10 +69,46 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** What the drawer/search show: minus hidden apps and profile-hidden categories. */
-    val apps: StateFlow<List<AppEntry>> = combine(allApps, settings) { apps, s ->
-        val hiddenCats = s.profiles.hiddenCategories.toSet()
-        apps.filter { a -> s.appOverrides[a.key]?.hidden != true && a.category !in hiddenCats }
+    /** Crimson private folder: unlocked for the current visit only (re-locks when Crimson stops). */
+    val privateUnlocked = MutableStateFlow(false)
+    fun lockPrivate() { privateUnlocked.value = false }
+
+    val apps: StateFlow<List<AppEntry>> = combine(allApps, settings, privateUnlocked) { apps, s, unlocked ->
+        val hiddenCats = s.profiles.hiddenCategories.map { it.canonical }.toSet()
+        val private = s.drawer.privateApps.toSet()
+        apps.filter { a ->
+            s.appOverrides[a.key]?.hidden != true && a.category.canonical !in hiddenCats && (a.key !in private)
+        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Apps in the private folder; only exposed to the UI while unlocked. */
+    val privateApps: StateFlow<List<AppEntry>> = combine(allApps, settings, privateUnlocked) { apps, s, unlocked ->
+        if (!unlocked) emptyList() else s.drawer.privateApps.mapNotNull { k -> apps.firstOrNull { it.key == k } }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // ---------- Drawer categories ----------
+    private fun ud(t: (com.crimson.launcher.domain.DrawerSettings) -> com.crimson.launcher.domain.DrawerSettings) = updateSettings { it.copy(drawer = t(it.drawer)) }
+    fun assignCategory(appKey: String, id: String?) = ud { com.crimson.launcher.domain.DrawerModel.assign(it, appKey, id) }
+    fun renameCategory(id: String, name: String) = ud { com.crimson.launcher.domain.DrawerModel.rename(it, id, name) }
+    fun createCategory(name: String) = ud { com.crimson.launcher.domain.DrawerModel.create(it, name, UUID.randomUUID().toString().take(6)) }
+    fun deleteCategory(id: String) = ud { com.crimson.launcher.domain.DrawerModel.delete(it, id) }
+    fun moveCategory(id: String, delta: Int) = ud { com.crimson.launcher.domain.DrawerModel.move(it, id, delta) }
+    fun restoreCategories() = ud { com.crimson.launcher.domain.DrawerModel.restoreBuiltIns(it) }
+    fun togglePrivate(key: String) = ud { d -> d.copy(privateApps = if (key in d.privateApps) d.privateApps - key else d.privateApps + key) }
+
+    /** Android usage stats (only when the user granted Usage access and enabled it). */
+    private val usageRanks = MutableStateFlow<Map<String, Long>>(emptyMap())
+    fun refreshUsage() {
+        if (!settings.value.drawer.useUsageAccess) return
+        viewModelScope.launch(Dispatchers.IO) { usageRanks.value = UsageAccess.foregroundTimes(getApplication(), days = 14) }
+    }
+
+    val frequentApps: StateFlow<List<AppEntry>> = combine(apps, settings, usageRanks) { list, s, usage ->
+        val byKey = list.associateBy { it.key }
+        if (s.drawer.useUsageAccess && usage.isNotEmpty()) {
+            list.filter { (usage[it.packageName] ?: 0L) > 60_000L && !it.isWork }.sortedByDescending { usage[it.packageName] }.take(8)
+        } else s.launchCounts.entries.sortedByDescending { it.value }.mapNotNull { byKey[it.key] }.take(8)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val visible = SharingStarted.WhileSubscribed(5_000)
 

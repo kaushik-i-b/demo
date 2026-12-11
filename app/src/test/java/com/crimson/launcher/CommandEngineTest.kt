@@ -19,10 +19,10 @@ class CommandEngineTest {
     private val apps = listOf(
         app("WhatsApp", "com.whatsapp", AppCategory.SOCIAL),
         app("Instagram", "com.instagram.android", AppCategory.SOCIAL),
-        app("Spotify", "com.spotify.music", AppCategory.MEDIA),
+        app("Spotify", "com.spotify.music", AppCategory.ENTERTAINMENT),
         app("HDFC Bank", "com.snapwork.hdfc", AppCategory.FINANCE),
-        app("Camera", "com.nothing.camera", AppCategory.MEDIA),
-        app("Calculator", "com.nothing.calculator", AppCategory.TOOLS),
+        app("Camera", "com.nothing.camera", AppCategory.PHOTOGRAPHY),
+        app("Calculator", "com.nothing.calculator", AppCategory.UTILITIES),
     )
     private val engine = LocalCommandEngine()
     private fun top(input: String) = engine.suggest(input, CommandContext(apps)).first().action
@@ -60,7 +60,7 @@ class CommandEngineTest {
     @Test fun categorizerFinance() {
         assertEquals(AppCategory.FINANCE, Categorizer.categorize("HDFC Bank", "com.snapwork.hdfc", CategoryHint.NONE, false))
         assertEquals(AppCategory.FINANCE, Categorizer.categorize("Google Pay", "com.google.android.apps.nbu.paisa.user", CategoryHint.NONE, false))
-        assertEquals(AppCategory.GAMES, Categorizer.categorize("Chess", "com.chess", CategoryHint.GAME, false))
+        assertEquals(AppCategory.GAMES, Categorizer.categorize("Chess", "com.chess.app", CategoryHint.GAME, false))
     }
 
     @Test fun reorder() {

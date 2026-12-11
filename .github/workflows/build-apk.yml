@@ -1,7 +1,7 @@
 name: Build APK
 on:
   push:
-    branches: [crimson-launcher, crimson-v0.2, crimson-v2]
+    branches: [crimson-launcher, crimson-v0.2, crimson-v2, crimson-v2.1]
   workflow_dispatch:
 permissions:
   contents: write
@@ -49,8 +49,8 @@ jobs:
           set -o pipefail
           gradle --no-daemon testDebugUnitTest assembleDebug assembleDev 2>&1 | tee build.log
           mkdir -p out
-          cp app/build/outputs/apk/dev/app-dev.apk out/Crimson-AI-v2.0-dev.apk
-          cp app/build/outputs/apk/debug/app-debug.apk out/Crimson-AI-v2.0-debug.apk
+          cp app/build/outputs/apk/dev/app-dev.apk out/Crimson-AI-v2.1-dev.apk
+          cp app/build/outputs/apk/debug/app-debug.apk out/Crimson-AI-v2.1-debug.apk
           ls -la out
       - name: Lint
         if: success()
@@ -101,7 +101,7 @@ jobs:
           cp build.log dist/build.log 2>/dev/null || true
           cp lint.log dist/lint.log 2>/dev/null || true
           # APKs are committed only when the commit message asks for it ([apk]) to keep history small.
-          if printf '%s' "$COMMIT_MSG" | grep -q "\[apk\]" && [ -f out/Crimson-AI-v2.0-dev.apk ]; then cp out/Crimson-AI-v2.0-dev.apk dist/; fi
+          if printf '%s' "$COMMIT_MSG" | grep -q "\[apk\]" && [ -f out/Crimson-AI-v2.1-dev.apk ]; then cp out/Crimson-AI-v2.1-dev.apk dist/; fi
           if [ -d app/build/test-results/testDebugUnitTest ]; then cat app/build/test-results/testDebugUnitTest/*.xml | grep -E '<testsuite ' > dist/tests.txt || true; fi
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
@@ -117,13 +117,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: Crimson-AI-v2.0-dev.apk
-          path: out/Crimson-AI-v2.0-dev.apk
+          name: Crimson-AI-v2.1-dev.apk
+          path: out/Crimson-AI-v2.1-dev.apk
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: Crimson-AI-v2.0-debug.apk
-          path: out/Crimson-AI-v2.0-debug.apk
+          name: Crimson-AI-v2.1-debug.apk
+          path: out/Crimson-AI-v2.1-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

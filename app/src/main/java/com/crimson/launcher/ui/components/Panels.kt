@@ -23,12 +23,12 @@ import com.crimson.launcher.ui.theme.LocalCrimson
 
 /** Full-screen overlay surface that blocks touches from reaching the home screen beneath. */
 @Composable
-fun PanelSurface(alpha: Float = 0.975f, content: @Composable BoxScope.() -> Unit) {
+fun PanelSurface(alpha: Float = 0.975f, color: androidx.compose.ui.graphics.Color? = null, content: @Composable BoxScope.() -> Unit) {
     val c = LocalCrimson.current
     Box(
         Modifier
             .fillMaxSize()
-            .background(c.background.copy(alpha = alpha))
+            .background(color ?: c.background.copy(alpha = alpha))
             .pointerInput(Unit) { /* hit target only: stops taps falling through */ }
             .scanlines(c.accent, alpha = 0.025f),
         content = content,
