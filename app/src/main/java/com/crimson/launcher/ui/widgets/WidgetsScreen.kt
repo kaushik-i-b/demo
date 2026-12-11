@@ -172,6 +172,7 @@ private fun SlotContent(p: Placed, host: WidgetHostManager, data: WidgetData, cb
     val c = LocalCrimson.current
     val s = p.slot
     when {
+        s.crimson == com.crimson.launcher.domain.CrimsonWidget.PHOTO -> com.crimson.launcher.photos.PhotoWidgetView(s.id, s.photoId)
         s.crimson != null -> CrimsonWidgetView(s.crimson, data, cb)
         s.appWidgetId != null && live -> {
             val id = s.appWidgetId

@@ -169,6 +169,7 @@ fun CrimsonWidgetView(type: CrimsonWidget, d: WidgetData, cb: WidgetCallbacks, m
                 if (d.glyphAvailable) NeonButton("MANAGE GLYPH TOYS", cb.openGlyph, compact = true)
                 else CText("NOT AVAILABLE ON THIS DEVICE / BUILD", size = 12.sp, color = c.textDim)
             }
+            CrimsonWidget.PHOTO -> CText("PHOTO", size = 11.sp, color = c.textDim)
             CrimsonWidget.PROFILE -> Column {
                 Label("PROFILE · ${d.profileName ?: "NONE"}")
                 Spacer(Modifier.height(6.dp))
@@ -189,5 +190,5 @@ fun defaultSpan(type: CrimsonWidget): Pair<Int, Int> = when (type) {
     CrimsonWidget.CLOCK, CrimsonWidget.SYSTEM, CrimsonWidget.MEDIA, CrimsonWidget.SHORTCUTS, CrimsonWidget.PROFILE -> 4 to 2
     CrimsonWidget.CALENDAR -> 4 to 3
     CrimsonWidget.BATTERY -> 4 to 2
-    CrimsonWidget.TEMPERATURE, CrimsonWidget.CHARGING, CrimsonWidget.GLYPH -> 2 to 2
+    CrimsonWidget.TEMPERATURE, CrimsonWidget.CHARGING, CrimsonWidget.GLYPH, CrimsonWidget.PHOTO -> 2 to 2
 }

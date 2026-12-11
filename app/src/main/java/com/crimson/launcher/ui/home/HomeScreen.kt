@@ -104,7 +104,9 @@ fun HomeScreen(
             .padding(horizontal = 18.dp),
     ) {
         StatusStrip(battery, network, memory, powerSave, now, powerLabel)
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+        val clockAlign = if (settings.photos.smartClock && settings.wallpaper == com.crimson.launcher.domain.WallpaperMode.PHOTO)
+            when (settings.photos.clockZone) { 1 -> Alignment.Center; 2 -> Alignment.BottomCenter; else -> Alignment.TopCenter } else Alignment.Center
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = clockAlign) {
             val d = if (maxWidth < maxHeight) maxWidth else maxHeight
             when (settings.clockStyle) {
                 ClockStyle.HUD -> HudDial(

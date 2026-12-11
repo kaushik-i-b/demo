@@ -251,6 +251,36 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
+    val photoStore: com.crimson.launcher.photos.PhotoStore get() = container.photoStore.also { container.photoStoreReady = true }
+
+    fun assignWidgetPhoto(slotId: String, photoId: String) = updateSettings { s ->
+        s.copy(widgetPages = s.widgetPages.map { p -> p.copy(slots = p.slots.map { if (it.id == slotId) it.copy(photoId = photoId) else it }) })
+    }
+
+    fun setHomePhoto(id: String) = updateSettings { s ->
+        s.copy(wallpaper = com.crimson.launcher.domain.WallpaperMode.PHOTO, photos = s.photos.copy(homePhoto = id, homeTransform = com.crimson.launcher.domain.PhotoTransform()))
+    }
+
+    fun applyBuiltInTheme(id: String) {
+        val t = com.crimson.launcher.domain.BuiltInThemes.byId(id) ?: return
+        updateSettings { t.apply(it) }
+    }
+
+    fun saveCustomTheme(name: String) = updateSettings { s ->
+        val id = UUID.randomUUID().toString().take(8)
+        val bundle = com.crimson.launcher.domain.ConfigCodec.bundleOf(s).copy(themeId = "custom:$id")
+        s.copy(themeId = "custom:$id", customThemes = s.customThemes + com.crimson.launcher.domain.SavedTheme(id, name.trim().ifBlank { "MY THEME ${s.customThemes.size + 1}" }.uppercase().take(24), bundle))
+    }
+
+    fun duplicateCustomTheme(id: String) = updateSettings { s ->
+        val t = s.customThemes.firstOrNull { it.id == id } ?: return@updateSettings s
+        val nid = UUID.randomUUID().toString().take(8)
+        s.copy(customThemes = s.customThemes + t.copy(id = nid, name = (t.name + " COPY").take(24), bundle = t.bundle.copy(themeId = "custom:$nid")))
+    }
+
+    fun deleteCustomTheme(id: String) = updateSettings { s -> s.copy(customThemes = s.customThemes.filter { it.id != id }) }
+    fun applyCustomTheme(id: String) = updateSettings { s -> s.customThemes.firstOrNull { it.id == id }?.bundle?.applyTo(s) ?: s }
+
     fun addWidgetPage() = updateSettings { it.copy(widgetPages = it.widgetPages + com.crimson.launcher.domain.WidgetPage()) }
     fun removeWidgetPage(i: Int) = updateSettings { s -> if (s.widgetPages.size <= 1 || s.widgetPages.getOrNull(i)?.slots?.isNotEmpty() == true) s else s.copy(widgetPages = s.widgetPages.filterIndexed { idx, _ -> idx != i }) }
 

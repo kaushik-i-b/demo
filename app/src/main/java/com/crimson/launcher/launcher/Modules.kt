@@ -329,7 +329,10 @@ object Modules {
         val settings by vm.settings.collectAsStateWithLifecycle()
         val apps by vm.allApps.collectAsStateWithLifecycle()
         val sample = remember(apps, settings.dock) { (settings.dock.orEmpty().mapNotNull { k -> apps.firstOrNull { it.key == k } } + apps).distinct().take(5) }
-        ThemeStudioScreen(settings, sample, vm::updateSettings, vm::toast, close)
+        ThemeStudioScreen(settings, sample, com.crimson.launcher.ui.theme_studio.ThemeActions(
+            update = vm::updateSettings, saveCustom = vm::saveCustomTheme, duplicateCustom = vm::duplicateCustomTheme,
+            deleteCustom = vm::deleteCustomTheme, toast = vm::toast,
+        ), close)
     }
 
     @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")

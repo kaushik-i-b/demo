@@ -260,17 +260,33 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
         dayOfMonth = now.dayOfMonth,
     )
 
+    val photoUi = remember(vm) { com.crimson.launcher.photos.PhotoUi(vm.photoStore, vm::assignWidgetPhoto, vm::toast) }
+    val homePhoto = settings.photos.homePhoto?.takeIf { (settings.wallpaper == WallpaperMode.PHOTO || settings.look.accentFromPhoto) && photoUi.store.exists(it) }
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val screenAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
+    val photoAnalysis = com.crimson.launcher.photos.rememberPhotoAnalysisFor(photoUi, homePhoto, settings.photos.homeTransform, screenAspect)
+    CompositionLocalProvider(
+        com.crimson.launcher.photos.LocalPhotoUi provides photoUi,
+        com.crimson.launcher.ui.theme.LocalPhotoAccent provides photoAnalysis?.accent,
+    ) {
     CrimsonTheme(settings, decorative = power.decorative && !ultra) {
         val c = LocalCrimson.current
         CompositionLocalProvider(LocalIconCache provides vm.iconCache, LocalIconLook provides iconLook) {
             val showWallpaper = settings.wallpaper == WallpaperMode.SYSTEM
+            val showPhoto = !ultra && settings.wallpaper == WallpaperMode.PHOTO && homePhoto != null
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(if (ultra) Color.Black else if (showWallpaper) Color.Black.copy(alpha = 0.45f) else c.background)
                     .launcherSwipes(enabled = panel == Panel.HOME && menuKey == null && folderId == null && !customizeOpen && !ultra) { swipeHandler.value(it) },
             ) {
-                if (!ultra && !showWallpaper && settings.background != BackgroundMode.STATIC) {
+                if (showPhoto) com.crimson.launcher.photos.PhotoBackground(
+                    homePhoto!!, settings.photos.homeTransform, settings.photos.dim,
+                    // Static blur is skipped while power saving (never real-time).
+                    blur = if (power.decorative) settings.photos.blur else 0,
+                    analysis = photoAnalysis, darkText = !settings.look.dark,
+                )
+                if (!ultra && !showWallpaper && !showPhoto && settings.background != BackgroundMode.STATIC) {
                     val bg = remember { CyberBackground() }
                     Canvas(Modifier.fillMaxSize()) {
                         with(bg) { draw(clock.floatValue, settings.background, settings.animationIntensity, bgAnimate, c.accent) }
@@ -508,6 +524,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                 }
             }
         }
+    }
     }
 }
 

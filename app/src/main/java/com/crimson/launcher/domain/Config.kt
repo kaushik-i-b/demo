@@ -36,8 +36,8 @@ enum class VisualStyle(val title: String) {
 @Serializable enum class IconShape(val title: String) { CHAMFER("CHAMFER"), SQUARE("SQUARE"), ROUNDED("ROUNDED"), CIRCLE("CIRCLE"), NONE("NONE") }
 @Serializable enum class IconBackground(val title: String) { TILE("TILE"), BLACK("BLACK"), ACCENT("ACCENT DIM"), NONE("NONE") }
 @Serializable enum class BackgroundMode(val title: String) { STATIC("AMOLED"), GRID("STATIC GRID"), HUD("MINIMAL HUD"), FULL("FULL CYBER") }
-@Serializable enum class WallpaperMode(val title: String) { CRIMSON("CRIMSON"), SYSTEM("SYSTEM WALLPAPER") }
-@Serializable enum class Typography(val title: String) { TECH("TECH"), DOT("DOT MATRIX"), CLEAN("CLEAN") }
+@Serializable enum class WallpaperMode(val title: String) { CRIMSON("CRIMSON"), SYSTEM("SYSTEM WALLPAPER"), PHOTO("MY PHOTO") }
+@Serializable enum class Typography(val title: String) { TECH("TECH"), DOT("DOT MATRIX"), CLEAN("CLEAN"), SERIF("ELEGANT SERIF"), MONO("MONOSPACE") }
 @Serializable enum class ClockStyle(val title: String) { HUD("HUD RING"), DOT("DOT MATRIX"), MINIMAL("MINIMAL") }
 @Serializable enum class PowerMode(val title: String) { PERFORMANCE("PERFORMANCE"), BALANCED("BALANCED"), SAVER("SAVER"), ULTRA("ULTRA") }
 
@@ -144,7 +144,7 @@ data class AiSettings(
 enum class CrimsonWidget(val title: String) {
     CLOCK("CYBER CLOCK"), BATTERY("BATTERY HUD"), TEMPERATURE("BATTERY TEMP"), CHARGING("CHARGING"),
     CALENDAR("CALENDAR"), MEDIA("MEDIA"), SEARCH("AI SEARCH"), SHORTCUTS("APP SHORTCUTS"),
-    SYSTEM("SYSTEM STATUS"), GLYPH("GLYPH CONTROL"), PROFILE("PROFILE SWITCHER"),
+    SYSTEM("SYSTEM STATUS"), GLYPH("GLYPH CONTROL"), PROFILE("PROFILE SWITCHER"), PHOTO("PHOTO"),
 }
 
 /** A placed widget: either a native AppWidget (appWidgetId) or a Crimson widget. */
@@ -156,6 +156,8 @@ data class WidgetSlot(
     val crimson: CrimsonWidget? = null,
     val spanX: Int = 4,
     val spanY: Int = 2,
+    /** PHOTO widgets: id of a photo in Crimson's private photo cache. */
+    val photoId: String? = null,
 )
 
 @Serializable data class WidgetPage(val slots: List<WidgetSlot> = emptyList())
@@ -269,6 +271,12 @@ data class LauncherSettings(
     val widgetPages: List<WidgetPage> = listOf(WidgetPage(listOf(WidgetSlot("w-clock", crimson = CrimsonWidget.CLOCK, spanY = 2), WidgetSlot("w-sys", crimson = CrimsonWidget.SYSTEM, spanY = 2)))),
     val appOverrides: Map<String, AppOverride> = emptyMap(),
     val drawer: DrawerSettings = DrawerSettings(),
+    // v2.1 personalisation
+    val look: LookTokens = LookTokens(),
+    /** Built-in theme id or "custom:<id>" last applied; informational only. */
+    val themeId: String? = null,
+    val customThemes: List<SavedTheme> = emptyList(),
+    val photos: PhotoSettings = PhotoSettings(),
     // Local, personal: never exported
     val recents: List<String> = emptyList(),
     val launchCounts: Map<String, Int> = emptyMap(),
@@ -277,3 +285,59 @@ data class LauncherSettings(
 const val MAX_DOCK = 5
 const val MAX_RECENTS = 8
 const val FOLDER_PREFIX = "folder:"
+
+
+// ---------------------------------------------------------------- v2.1 design tokens
+
+@Serializable enum class CornerStyle(val title: String) { CHAMFER("CHAMFER"), ROUNDED("ROUNDED"), SQUARE("SQUARE") }
+
+/**
+ * Design tokens layered on top of the v2.0 look fields (accent = theme/customHue, fonts = typography,
+ * icons = iconStyle/icons, clock = clockStyle, glow, background, animationIntensity).
+ * Colours are ARGB; null means "derive from the accent and light/dark".
+ */
+@Serializable
+data class LookTokens(
+    val dark: Boolean = true,
+    /** Overrides the preset accent (e.g. pastel or gold tones a hue alone cannot express). */
+    val accent: Long? = null,
+    val secondary: Long? = null,
+    val background: Long? = null,
+    val surface: Long? = null,
+    val text: Long? = null,
+    val textDim: Long? = null,
+    val corner: CornerStyle = CornerStyle.CHAMFER,
+    /** Multiplier for every corner cut / radius (0.4 – 2). */
+    val cornerScale: Float = 1f,
+    /** Opacity of panels and plates (0.5 – 1). */
+    val surfaceAlpha: Float = 0.92f,
+    val borderScale: Float = 1f,
+    val shadow: Boolean = false,
+    /** Spacing density multiplier (0.8 compact – 1.25 airy). */
+    val density: Float = 1f,
+    /** Derive accent and contrast from the home photo instead of the preset accent. */
+    val accentFromPhoto: Boolean = false,
+)
+
+/** Where and how a photo is drawn: scale ≥ 1 zooms in, offsets pan within the overflow (-1..1). */
+@Serializable data class PhotoTransform(val scale: Float = 1f, val offsetX: Float = 0f, val offsetY: Float = 0f)
+
+@Serializable
+data class PhotoSettings(
+    /** Crimson home background (WallpaperMode.PHOTO). */
+    val homePhoto: String? = null,
+    val homeTransform: PhotoTransform = PhotoTransform(),
+    val dim: Float = 0.35f,
+    /** Static blur radius step (0 = off, 1 – 3). Pre-computed once and cached. */
+    val blur: Int = 0,
+    /** Photo the user last applied to the Android lock screen (informational). */
+    val lockPhoto: String? = null,
+    val lockTransform: PhotoTransform = PhotoTransform(),
+    /** Optional, off by default: move the clock to the calmest area of the photo. */
+    val smartClock: Boolean = false,
+    /** Result of the last user-triggered analysis: 0 = top, 1 = middle, 2 = bottom. */
+    val clockZone: Int = 0,
+)
+
+@Serializable
+data class SavedTheme(val id: String, val name: String, val bundle: ThemeBundle)

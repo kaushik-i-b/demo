@@ -40,19 +40,22 @@ object ConfigCodec {
         val portable = clean.copy(widgetPages = clean.widgetPages.map { p -> p.copy(slots = p.slots.filter { it.crimson != null }) })
         val body = json.encodeToJsonElement(LauncherSettings.serializer(), portable)
         return pretty.encodeToString(JsonObject.serializer(), buildJsonObject {
-            put("kind", KIND_BACKUP); put("schema", CONFIG_SCHEMA); put("app", "Crimson AI 2.0")
+            put("kind", KIND_BACKUP); put("schema", CONFIG_SCHEMA); put("app", "Crimson AI 2.1")
             put("config", body)
         })
     }
 
+    fun bundleOf(s: LauncherSettings) = ThemeBundle(
+        visualStyle = s.visualStyle, theme = s.theme, customHue = s.customHue, typography = s.typography,
+        clockStyle = s.clockStyle, wallpaper = if (s.wallpaper == WallpaperMode.PHOTO) WallpaperMode.CRIMSON else s.wallpaper,
+        scanlines = s.scanlines, glow = s.glow, iconStyle = s.iconStyle, iconScale = s.iconScale, gridColumns = s.gridColumns,
+        icons = s.icons.copy(iconPack = null), background = s.background, animatedHud = s.animatedHud,
+        animationIntensity = s.animationIntensity, look = s.look, themeId = s.themeId,
+    )
+
     /** Theme files carry only look & feel: never layout, contacts, history or credentials. */
     fun exportTheme(s: LauncherSettings): String {
-        val theme = ThemeBundle(
-            visualStyle = s.visualStyle, theme = s.theme, customHue = s.customHue, typography = s.typography,
-            clockStyle = s.clockStyle, wallpaper = s.wallpaper, scanlines = s.scanlines, glow = s.glow,
-            iconStyle = s.iconStyle, iconScale = s.iconScale, gridColumns = s.gridColumns, icons = s.icons.copy(iconPack = null),
-            background = s.background, animatedHud = s.animatedHud, animationIntensity = s.animationIntensity,
-        )
+        val theme = bundleOf(s)
         val body = json.encodeToJsonElement(ThemeBundle.serializer(), theme)
         return pretty.encodeToString(JsonObject.serializer(), buildJsonObject {
             put("kind", KIND_THEME); put("schema", CONFIG_SCHEMA); put("theme", body)
@@ -106,8 +109,11 @@ data class ThemeBundle(
     val background: BackgroundMode = BackgroundMode.GRID,
     val animatedHud: Boolean = false,
     val animationIntensity: Float = 0.6f,
+    val look: LookTokens = LookTokens(),
+    val themeId: String? = null,
 ) {
     fun applyTo(s: LauncherSettings) = s.copy(
+        look = look, themeId = themeId,
         visualStyle = visualStyle, theme = theme, customHue = customHue, typography = typography, clockStyle = clockStyle,
         wallpaper = wallpaper, scanlines = scanlines, glow = glow, iconStyle = iconStyle, iconScale = iconScale,
         gridColumns = gridColumns, icons = icons.copy(iconPack = s.icons.iconPack), background = background,
@@ -117,7 +123,14 @@ data class ThemeBundle(
 
 /** Visual style presets used by Theme Studio. */
 object VisualStyles {
-    fun apply(style: VisualStyle, s: LauncherSettings): LauncherSettings = when (style) {
+    fun apply(style: VisualStyle, s0: LauncherSettings): LauncherSettings {
+        // v2.0 presets are complete looks: they reset v2.1 design tokens (and leave photo mode).
+        val s = if (style == VisualStyle.CUSTOM) s0 else s0.copy(look = LookTokens(), themeId = null,
+            wallpaper = if (s0.wallpaper == WallpaperMode.PHOTO) WallpaperMode.CRIMSON else s0.wallpaper)
+        return applyPreset(style, s)
+    }
+
+    private fun applyPreset(style: VisualStyle, s: LauncherSettings): LauncherSettings = when (style) {
         VisualStyle.CRIMSON_CYBERPUNK -> s.copy(visualStyle = style, theme = ThemePreset.CRIMSON, typography = Typography.TECH, clockStyle = ClockStyle.HUD,
             iconStyle = IconStyle.NEON, background = BackgroundMode.GRID, scanlines = true, glow = 1f, icons = s.icons.copy(shape = com.crimson.launcher.domain.IconShape.CHAMFER, background = IconBackground.TILE))
         VisualStyle.STEALTH_OLED -> s.copy(visualStyle = style, theme = ThemePreset.MONO, typography = Typography.TECH, clockStyle = ClockStyle.MINIMAL,

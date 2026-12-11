@@ -28,11 +28,14 @@ class CrimsonApp : Application() {
     val flashlight by lazy { Flashlight(this) }
     val searchDb by lazy { com.crimson.launcher.search.SearchDb(this) }
     val documentIndexer by lazy { com.crimson.launcher.search.DocumentIndexer(this, searchDb) }
+    val photoStore by lazy { com.crimson.launcher.photos.PhotoStore(this) }
+    @Volatile var photoStoreReady = false
     val widgetHost by lazy { com.crimson.launcher.widgets.WidgetHostManager(this) }
 
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         iconCache.trim(level)
+        if (photoStoreReady) photoStore.trim(level)
     }
 }

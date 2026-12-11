@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -56,18 +57,30 @@ import com.crimson.launcher.ui.theme.CrimsonFonts
 import com.crimson.launcher.ui.theme.LocalCrimson
 import kotlin.math.min
 
-/** Angular plate with selectable chamfered corners. */
+/**
+ * Theme-aware plate shape: chamfered (cyberpunk), rounded or square, following the active design
+ * tokens unless [style] is given. Reads snapshot state, so cached outlines refresh on theme change.
+ */
 class ChamferShape(
     private val cut: Dp,
     private val tl: Boolean = true,
     private val tr: Boolean = false,
     private val br: Boolean = true,
     private val bl: Boolean = false,
+    private val style: com.crimson.launcher.domain.CornerStyle? = null,
 ) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val c = with(density) { cut.toPx() }.coerceAtMost(min(size.width, size.height) / 2f)
+        val st = style ?: com.crimson.launcher.ui.theme.ThemeRuntime.corner
+        val scale = if (style != null) 1f else com.crimson.launcher.ui.theme.ThemeRuntime.cornerScale
+        val c = (with(density) { cut.toPx() } * scale).coerceAtMost(min(size.width, size.height) / 2f)
         val w = size.width
         val h = size.height
+        when (st) {
+            com.crimson.launcher.domain.CornerStyle.SQUARE -> return Outline.Rectangle(androidx.compose.ui.geometry.Rect(0f, 0f, w, h))
+            com.crimson.launcher.domain.CornerStyle.ROUNDED -> return Outline.Rounded(
+                androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, androidx.compose.ui.geometry.CornerRadius(c * 1.2f, c * 1.2f)))
+            else -> Unit
+        }
         val p = Path().apply {
             moveTo(if (tl) c else 0f, 0f)
             lineTo(w - if (tr) c else 0f, 0f)
@@ -100,9 +113,15 @@ fun Modifier.neonPlate(
     val path = shape.createOutline(size, layoutDirection, this).asPath()
     val s1 = Stroke(width = 7.dp.toPx())
     val s2 = Stroke(width = 3.dp.toPx())
-    val s3 = Stroke(width = strokeWidth.toPx())
+    val s3 = Stroke(width = strokeWidth.toPx() * com.crimson.launcher.ui.theme.ThemeRuntime.border)
     val g = glow * com.crimson.launcher.ui.theme.ThemeRuntime.glow
+    val shadow = com.crimson.launcher.ui.theme.ThemeRuntime.shadow && fill.alpha > 0.5f
+    val sh = 2.dp.toPx()
     onDrawBehind {
+        if (shadow) {
+            translate(0f, sh) { drawPath(path, Color.Black.copy(alpha = 0.10f)) }
+            translate(0f, sh / 2) { drawPath(path, Color.Black.copy(alpha = 0.06f)) }
+        }
         drawPath(path, fill)
         if (g > 0f) {
             drawPath(path, color.copy(alpha = (0.05f * g).coerceAtMost(1f)), style = s1)
