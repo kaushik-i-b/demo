@@ -15,6 +15,7 @@
 - Glyph: Glyph Toys are bound by Nothing OS when selected on the Glyph Button carousel. Starting an
   activity from a toy service (Glyph Button → AI) may be blocked. Glyph LEDs are white.
 - Glyph SDK licence: non-commercial use only without Nothing's written permission.
-- Signing: CI builds use a CI-cached keystore. If the cache expires (≈7 days without builds) a new key is
+- Signing: v2.1 builds are signed with a per-branch CI key unless the `CRIMSON_DEV_KEYSTORE_B64` secret is set
+  (see docs/v2.1/MIGRATION_ROLLBACK.md). CI builds use a CI-cached keystore. If the cache expires (≈7 days without builds) a new key is
   generated and you must uninstall before installing the next build. The dev build has its own
   application id (`com.crimson.launcher.dev`), so it never replaces your existing Crimson.

@@ -2,7 +2,14 @@
 
 ## Upgrade
 1. In v2.0: Settings › System › Backup & restore › **Save backup file** (keeps a v2.0-format copy).
-2. Install `Crimson-AI-v2.1-dev.apk` (same app id `com.crimson.launcher.dev`, same dev key) — it updates in place.
+2. Install `Crimson-AI-v2.1-dev.apk` (same app id `com.crimson.launcher.dev`).
+   **Signing note:** GitHub Actions caches are per branch, so the `crimson-v2.1` builds were signed with a
+   different CI dev key than the `crimson-v2` builds. Android will refuse to update v2.0 dev in place
+   ("App not installed" / signature conflict). Uninstall Crimson v2 Dev first, install v2.1, then restore the
+   backup from step 1 (Settings › System › Backup & restore › Restore). The APK's certificate fingerprint is
+   in `dist/signing-cert.txt`. To make future dev builds update in place, add a repository secret
+   `CRIMSON_DEV_KEYSTORE_B64` (base64 of a keystore with alias `androiddebugkey`, passwords `android`);
+   the workflow already uses it when present and never prints it.
 3. On first start the config is upgraded automatically:
    - schema 2→3: drawer settings added; old categories MEDIA/TOOLS/OTHER read as Entertainment/Utilities/Uncategorized;
    - schema 3→4: if swipe-down was still the old default (search) it now opens the Control Centre;
