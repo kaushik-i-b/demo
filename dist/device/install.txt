@@ -2,4 +2,4 @@ Performing Streamed Install
 Success
 Success
 --------- beginning of main
-12-11 09:54:12.482  9619  9642 I CrimsonPhoto: import ok in 433 ms
+12-11 10:27:13.379  9728  9754 I CrimsonPhoto: import ok in 634 ms
