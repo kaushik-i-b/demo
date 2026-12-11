@@ -127,7 +127,7 @@ heads=[n for n in root.iter('node') if rid(n)=='drawer_header']
 folds=[n for n in root.iter('node') if rid(n)=='drawer_folder']
 chips=[n for n in root.iter('node') if rid(n)=='drawer_chips']
 def xs(ns): return len({round(b(n)[0]/20) for n in ns})
-labeled=sum(1 for n in apps if any((d.get('text') or '').strip() for d in n.iter('node')))
+labeled=sum(1 for n in apps if any(len(re.sub(r'[^A-Za-z]','',d.get('text') or ''))>=3 for d in n.iter('node')))
 m=dict(layout=layout,apps=len(apps),app_cols=xs(apps),labeled=labeled,rows=len(rows),row_cols=xs(rows),headers=len(heads),folders=len(folds),folder_cols=xs(folds),chips=len(chips))
 ok={'GRID': m['apps']>=8 and m['app_cols']>=3 and m['headers']==0 and m['rows']==0 and m['folders']==0 and m['labeled']>0,
     'LIST': m['rows']>=5 and m['row_cols']==1 and m['apps']==0,
@@ -424,6 +424,7 @@ for i in 1 2 3 4; do if has "APPLY TO ANDROID LOCK SCREEN"; then break; fi; adb 
 tap_text "apply to android lock screen"; sleep 6; shot 17w-lock-applied
 adb logcat -d -s CrimsonWallpaper > "$OUT/wallpaper-log.txt"; adb shell dumpsys wallpaper > "$OUT/dumpsys-wallpaper.txt" 2>&1
 check "LOCK WALLPAPER APPLY REPORTS ANDROID'S RESULT" "Wallpaper result ok"
+check "RESULT LINE NAMES THE LOCK SCREEN" "LOCK SCREEN WALLPAPER SET"
 LOCKLINE=$(grep -o "set flags=2 -> id=[0-9-]* homeId=[0-9-]* lockId=[0-9-]*" "$OUT/wallpaper-log.txt" | tail -1); echo "METRIC LOCK APPLY: $LOCKLINE" >> "$R"
 LID=$(echo "$LOCKLINE" | sed -n 's/.*-> id=\([0-9-]*\).*/\1/p'); LKID=$(echo "$LOCKLINE" | sed -n 's/.*lockId=\([0-9-]*\).*/\1/p'); HB=$(echo "$LOCKLINE" | sed -n 's/.*homeId=\([0-9-]*\).*/\1/p')
 if [ -n "$LID" ] && [ "$LID" = "$LKID" ] && [ "$HB" != "$LID" ]; then echo "FLAG_LOCK SETS ONLY THE LOCK WALLPAPER (WallpaperManager ids): PASS" >> "$R"; else echo "FLAG_LOCK SETS ONLY THE LOCK WALLPAPER (WallpaperManager ids): FAIL" >> "$R"; fi
@@ -454,8 +455,9 @@ shot 17y-home-wallpaper-applied
 panel LOCK_STUDIO
 for i in 1 2 3 4 5 6 7 8; do if has "2 · CRIMSON COMPANION CLOCK"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*55/100)) 300; sleep 1; done
 check "SECTION 2: COMPANION CLOCK LABELLED EXPERIMENTAL" "2 · CRIMSON COMPANION CLOCK"
-adb shell input swipe $CX $((H*70/100)) $CX $((H*40/100)) 300; sleep 1
+for i in 1 2 3 4 5; do if grep -q 'text="MATRIX"' /tmp/ui.xml; then break; fi; adb shell input swipe $CX $((H*75/100)) $CX $((H*55/100)) 300; sleep 1; dump; done
 for st in MATRIX REACTOR ANALOG VERTICAL ELEGANT; do tap_exact "$st"; sleep 1; done
+for i in 1 2 3; do if has "Clock ELEGANT"; then break; fi; adb shell input swipe $CX $((H*45/100)) $CX $((H*75/100)) 300; sleep 1; done
 check "COMPANION PREVIEW RENDERS CHOSEN CLOCK" "Clock ELEGANT"; shot 17b-lock-companion
 for i in 1 2 3 4 5 6; do if has "OPEN COMPANION CLOCK NOW"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*50/100)) 300; sleep 1; done
 tap_text "open companion clock now"; sleep 3; shot 17c-companion-open

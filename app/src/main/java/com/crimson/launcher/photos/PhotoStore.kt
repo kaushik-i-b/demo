@@ -195,7 +195,7 @@ class PhotoStore(private val context: Context) {
     }
 }
 
-data class WallpaperResult(val ok: Boolean, val message: String, val id: Int = -1, val homeId: Int = -1, val lockId: Int = -1)
+data class WallpaperResult(val ok: Boolean, val message: String, val id: Int = -1, val homeId: Int = -1, val lockId: Int = -1, val target: String = "")
 
 /** Three-pass box blur (≈ gaussian) on a software bitmap. Used once per photo/level, never per frame. */
 object Blur {

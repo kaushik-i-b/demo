@@ -85,7 +85,8 @@ fun WallpaperEditor(
         Spacer(Modifier.height(6.dp))
         NeonButton("APPLY TO ${target.title}", { photo?.let { apply(it, t) } }, Modifier.fillMaxWidth(), active = true, compact = true)
     }
-    result?.let { r ->
+    // Only this target's last result (a home apply must never be reported in the lock section).
+    result?.takeIf { it.target == target.name || it.target == "BOTH" }?.let { r ->
         Column(Modifier.padding(top = 6.dp).semantics { contentDescription = "Wallpaper result " + if (r.ok) "ok" else "error" }) {
             CText((if (r.ok) "✓ " else "✕ ") + r.message, size = 11.sp, color = if (r.ok) c.accent else c.warn, maxLines = 4)
         }

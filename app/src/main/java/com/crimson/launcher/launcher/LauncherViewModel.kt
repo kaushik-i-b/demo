@@ -325,8 +325,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val wallpaperResult = MutableStateFlow<com.crimson.launcher.photos.WallpaperResult?>(null)
 
     fun applyWallpaper(id: String, t: com.crimson.launcher.domain.PhotoTransform, home: Boolean, lock: Boolean) = viewModelScope.launch {
-        wallpaperResult.value = com.crimson.launcher.photos.WallpaperResult(false, "APPLYING…")
-        val r = photoStore.applySystemWallpaper(id, t, home, lock)
+        val target = if (home && lock) "BOTH" else if (lock) "LOCK" else "HOME"
+        wallpaperResult.value = com.crimson.launcher.photos.WallpaperResult(false, "APPLYING…", target = target)
+        val r = photoStore.applySystemWallpaper(id, t, home, lock).copy(target = target)
         wallpaperResult.value = r
         if (r.ok) updateSettings { s ->
             s.copy(photos = s.photos.copy(
