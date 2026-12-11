@@ -97,7 +97,7 @@ back; sleep 1; tap_text "profiles"; sleep 2; check "PROFILES PANEL" "ENDURANCE";
 tap_text "leave profile"; sleep 1; back; sleep 1; tap_text "glyph matrix"; sleep 2; check "GLYPH PANEL (GRACEFUL ON NON-NOTHING)" "NOT A NOTHING PHONE"; shot 11d-glyph
 back; sleep 1; back; sleep 2
 # --- Ultra mode ---
-tap_text "power"; sleep 2; tap_text "ultra"; sleep 3
+tap_text "cfg"; sleep 2; tap_text "power"; sleep 2; tap_text "ultra"; sleep 3
 check "ULTRA MODE ENGAGES" "EXIT ULTRA MODE"; shot 12-ultra
 tap_text "exit ultra"; sleep 3
 check "ULTRA EXIT RESTORES HOME" "SEARCH OR COMMAND"
