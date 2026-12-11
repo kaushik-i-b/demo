@@ -14,8 +14,8 @@ Daemon will be stopped at the end of the build
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig
-> Task :app:checkDebugAarMetadata
 > Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
@@ -25,10 +25,10 @@ Daemon will be stopped at the end of the build
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
-> Task :app:javaPreCompileDebug
-> Task :app:processDebugManifestForPackage
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
-> Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :app:javaPreCompileDebug
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
@@ -47,11 +47,11 @@ Daemon will be stopped at the end of the build
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:preDevBuild UP-TO-DATE
+> Task :app:mergeDevJniLibFolders
 
 > Task :app:stripDebugDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so.
 
-> Task :app:mergeDevJniLibFolders
 > Task :app:mergeDevNativeLibs
 > Task :app:buildKotlinToolingMetadata
 
@@ -70,11 +70,11 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:parseDevLocalResources
 > Task :app:createDevCompatibleScreenManifests
 > Task :app:extractDeepLinksDev FROM-CACHE
+> Task :app:mergeDevResources
 > Task :app:processDevMainManifest
 > Task :app:processDevManifest
-> Task :app:processDevManifestForPackage
 > Task :app:javaPreCompileDev FROM-CACHE
-> Task :app:mergeDevResources
+> Task :app:processDevManifestForPackage
 > Task :app:mergeDevArtProfile
 > Task :app:extractProguardFiles
 > Task :app:mergeDevStartupProfile
@@ -94,14 +94,14 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:compileDevKotlin
 > Task :app:compileDebugJavaWithJavac
 > Task :app:processDebugJavaRes
-> Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:dexBuilderDebug
 > Task :app:mergeDebugGlobalSynthetics
 > Task :app:compileDebugUnitTestKotlin
-> Task :app:mergeDebugJavaResource
 > Task :app:mergeProjectDexDebug
 > Task :app:compileDevJavaWithJavac
+> Task :app:mergeDebugJavaResource
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
@@ -117,7 +117,7 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:packageDev
 > Task :app:createDevApkListingFileRedirect
 > Task :app:assembleDev
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796954253604.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796955118426.json
 
-BUILD SUCCESSFUL in 2m 18s
-87 actionable tasks: 84 executed, 3 from cache
+BUILD SUCCESSFUL in 3m 2s
+87 actionable tasks: 85 executed, 2 from cache
