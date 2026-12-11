@@ -1,3 +1,5 @@
 Performing Streamed Install
 Success
-Success
+Error: see logcat for details.
+java.util.concurrent.TimeoutException
+Error: Failed to set default home.

@@ -1,0 +1,6 @@
+   1  Warning      DataExtractionRules
+   1  Warning      ExportedService
+   6  Warning      GradleDependency
+   2  Warning      ObsoleteSdkInt
+   1  Warning      OldTargetApi
+   1  Warning      SetTextI18n
