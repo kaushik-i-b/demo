@@ -1,8 +1,8 @@
-        d17490b com.crimson.ai.lite/com.crimson.launcher.power.UltraTileService filter 4ada3e8 permission android.permission.BIND_QUICK_SETTINGS_TILE
-        34faa01 com.crimson.ai.lite/com.crimson.launcher.power.ControlCentreTileService filter c7de0a6 permission android.permission.BIND_QUICK_SETTINGS_TILE
-        26f6ae7 com.crimson.ai.lite/com.crimson.launcher.power.CompanionClockTileService filter 1ad1694 permission android.permission.BIND_QUICK_SETTINGS_TILE
-        93dce83 com.crimson.ai.lite/com.crimson.launcher.power.AssistantTileService filter 8f0800 permission android.permission.BIND_QUICK_SETTINGS_TILE
-        e0be53d com.crimson.ai.lite/com.crimson.launcher.charge.CrimsonChargeDream filter 5176132 permission android.permission.BIND_DREAM_SERVICE
+        87c128f com.crimson.ai.lite/com.crimson.launcher.power.UltraTileService filter 415a91c permission android.permission.BIND_QUICK_SETTINGS_TILE
+        e67b925 com.crimson.ai.lite/com.crimson.launcher.power.ControlCentreTileService filter 4314afa permission android.permission.BIND_QUICK_SETTINGS_TILE
+        53148ab com.crimson.ai.lite/com.crimson.launcher.power.CompanionClockTileService filter 9623b08 permission android.permission.BIND_QUICK_SETTINGS_TILE
+        fb9c487 com.crimson.ai.lite/com.crimson.launcher.power.AssistantTileService filter 363ffb4 permission android.permission.BIND_QUICK_SETTINGS_TILE
+        cffc2a1 com.crimson.ai.lite/com.crimson.launcher.charge.CrimsonChargeDream filter fb91cc6 permission android.permission.BIND_DREAM_SERVICE
     declared permissions:
     requested permissions:
       android.permission.ACCESS_NETWORK_STATE

@@ -13,12 +13,12 @@ System wallpaper state:
   mWallpaperDimAmount=0.0
   isColorExtracted=false
   mUidToDimAmount:
-  Wallpaper connection com.android.server.wallpaper.WallpaperManagerService$WallpaperConnection@40dcf84:
+  Wallpaper connection com.android.server.wallpaper.WallpaperManagerService$WallpaperConnection@35fdca8:
      mDisplayId=0
-     mToken=android.os.Binder@12f5bff
-     mEngine=android.service.wallpaper.IWallpaperEngine$Stub$Proxy@95f0171
-    mService=android.service.wallpaper.IWallpaperService$Stub$Proxy@e4a3b56
-    mLastDiedTime=-1384046
+     mToken=android.os.Binder@4e52797
+     mEngine=android.service.wallpaper.IWallpaperEngine$Stub$Proxy@dcf1dd2
+    mService=android.service.wallpaper.IWallpaperService$Stub$Proxy@eb1dea3
+    mLastDiedTime=-1428008
 Lock wallpaper state:
  User 0: id=3: mWhich=2: mSystemWasBoth=true
  Display state:
@@ -45,7 +45,7 @@ Fallback wallpaper state:
   mWallpaperDimAmount=0.0
   isColorExtracted=false
   mUidToDimAmount:
-  Wallpaper connection com.android.server.wallpaper.WallpaperManagerService$WallpaperConnection@321441e:
-    mService=android.service.wallpaper.IWallpaperService$Stub$Proxy@e33a7d7
-    mLastDiedTime=-1384046
+  Wallpaper connection com.android.server.wallpaper.WallpaperManagerService$WallpaperConnection@d11430b:
+    mService=android.service.wallpaper.IWallpaperService$Stub$Proxy@8a3a5a0
+    mLastDiedTime=-1428008
 mIsLockscreenLiveWallpaperEnabled=false

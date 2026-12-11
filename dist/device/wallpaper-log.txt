@@ -1,4 +1,4 @@
 --------- beginning of main
-12-11 19:22:26.610 12166 12203 I CrimsonWallpaper: set flags=2 -> id=3 homeId=2 lockId=3
+12-11 20:03:17.604 11674 11695 I CrimsonWallpaper: set flags=2 -> id=3 homeId=2 lockId=3
 --------- beginning of main
-12-11 19:23:03.515 12166 12192 I CrimsonWallpaper: set flags=1 -> id=4 homeId=4 lockId=3
+12-11 20:03:57.434 11674 11695 I CrimsonWallpaper: set flags=1 -> id=4 homeId=4 lockId=3

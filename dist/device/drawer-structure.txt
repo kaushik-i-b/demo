@@ -1,7 +1,7 @@
 GRID MATCH {'layout': 'GRID', 'apps': 18, 'app_cols': 4, 'labeled': 18, 'rows': 0, 'row_cols': 0, 'headers': 0, 'folders': 0, 'folder_cols': 0, 'chips': 0}
 LIST MATCH {'layout': 'LIST', 'apps': 0, 'app_cols': 0, 'labeled': 0, 'rows': 11, 'row_cols': 1, 'headers': 0, 'folders': 0, 'folder_cols': 0, 'chips': 0}
 CATEGORIES MATCH {'layout': 'CATEGORIES', 'apps': 16, 'app_cols': 4, 'labeled': 15, 'rows': 0, 'row_cols': 0, 'headers': 6, 'folders': 0, 'folder_cols': 0, 'chips': 0}
-COMPACT MISMATCH {'layout': 'COMPACT', 'apps': 18, 'app_cols': 6, 'labeled': 1, 'rows': 0, 'row_cols': 0, 'headers': 0, 'folders': 0, 'folder_cols': 0, 'chips': 0}
+COMPACT MATCH {'layout': 'COMPACT', 'apps': 18, 'app_cols': 6, 'labeled': 0, 'rows': 0, 'row_cols': 0, 'headers': 0, 'folders': 0, 'folder_cols': 0, 'chips': 0}
 FOLDERS MATCH {'layout': 'FOLDERS', 'apps': 0, 'app_cols': 0, 'labeled': 0, 'rows': 0, 'row_cols': 0, 'headers': 0, 'folders': 7, 'folder_cols': 3, 'chips': 0}
 SEARCH_FIRST MATCH {'layout': 'SEARCH_FIRST', 'apps': 0, 'app_cols': 0, 'labeled': 0, 'rows': 0, 'row_cols': 0, 'headers': 0, 'folders': 0, 'folder_cols': 0, 'chips': 1}
 GRID MATCH {'layout': 'GRID', 'apps': 18, 'app_cols': 6, 'labeled': 18, 'rows': 0, 'row_cols': 0, 'headers': 0, 'folders': 0, 'folder_cols': 0, 'chips': 0}

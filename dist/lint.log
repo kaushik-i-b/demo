@@ -27,14 +27,14 @@
 > Task :app:preFullDebugUnitTestBuild UP-TO-DATE
 > Task :app:generateFullDebugUnitTestLintModel
 > Task :app:lintAnalyzeFullDebugAndroidTest
-> Task :app:lintAnalyzeFullDebugUnitTest
 > Task :app:lintAnalyzeFullDebug
+> Task :app:lintAnalyzeFullDebugUnitTest
 
 > Task :app:lintReportFullDebug
 Wrote HTML report to file:///home/runner/work/demo/demo/app/build/reports/lint-results-fullDebug.html
 
 > Task :app:lintFullDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1797015436815.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1797017827024.json
 
-BUILD SUCCESSFUL in 1m 15s
+BUILD SUCCESSFUL in 1m 46s
 28 actionable tasks: 8 executed, 1 from cache, 19 up-to-date
