@@ -1,5 +1,7 @@
 Performing Streamed Install
 Success
-Success
+Error: see logcat for details.
+java.util.concurrent.TimeoutException
+Error: Failed to set default home.
 --------- beginning of main
-12-11 08:00:45.951  9777  9798 I CrimsonPhoto: import ok in 446 ms
+12-11 08:31:52.720 10068 10095 I CrimsonPhoto: import ok in 524 ms

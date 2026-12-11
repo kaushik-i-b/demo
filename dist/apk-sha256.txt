@@ -1,1 +1,1 @@
-c89e508dfebcd2ba7330e42808b2454e45d54d065f13f2b8d5ebd05867ccfa50  out/Crimson-AI-v2.1-dev.apk
+17c5ef7d73d0b7b98702f395d930905e1d33505391746160eb02bb3d6b4318bf  out/Crimson-AI-v2.1-dev.apk
