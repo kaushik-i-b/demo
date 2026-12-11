@@ -123,6 +123,9 @@ class CrimsonNotificationListener : NotificationListenerService() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
         val ranking = runCatching { currentRanking }.getOrNull()
         val me = android.os.Process.myUserHandle()
+        // Work = another profile of this user (not system notifications posted for all users).
+        val profiles = runCatching { getSystemService(android.os.UserManager::class.java).userProfiles.toSet() }.getOrDefault(emptySet())
+        fun isWork(u: android.os.UserHandle) = u != me && u in profiles
         val r = Ranking()
         NotificationState.items.value = active.asSequence()
             .filter { (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0 && it.packageName != packageName }
@@ -134,7 +137,7 @@ class CrimsonNotificationListener : NotificationListenerService() {
                 val importance = if (ranking?.getRanking(sbn.key, r) == true) r.importance else -1
                 val input = com.crimson.launcher.domain.NotifInput(
                     packageName = sbn.packageName, title = title, text = text, androidCategory = n.category, importance = importance,
-                    isWorkProfile = sbn.user != me,
+                    isWorkProfile = isWork(sbn.user),
                     appCategory = com.crimson.launcher.domain.Categorizer.categorize(sbn.packageName, sbn.packageName, com.crimson.launcher.domain.CategoryHint.NONE, false)
                         .takeIf { it != com.crimson.launcher.domain.AppCategory.UNCATEGORIZED },
                     ongoing = sbn.isOngoing,
@@ -144,7 +147,7 @@ class CrimsonNotificationListener : NotificationListenerService() {
                 // Lock-screen-secret notifications keep their content hidden here too.
                 val secret = n.visibility == Notification.VISIBILITY_SECRET
                 NotifItem(
-                    key = sbn.key, packageName = sbn.packageName, isWork = sbn.user != me,
+                    key = sbn.key, packageName = sbn.packageName, isWork = isWork(sbn.user),
                     title = if (secret) null else title, text = if (secret) "Content hidden by the app" else shown,
                     postTime = sbn.postTime, category = cat,
                     actions = n.actions.orEmpty().take(3).map { a -> NotifAction(a.title?.toString().orEmpty(), a.actionIntent, a.remoteInputs?.firstOrNull { it.allowFreeFormInput }) },

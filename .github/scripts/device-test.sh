@@ -114,13 +114,14 @@ tap_text "a–z list"; sleep 2; tap_text "□ category folders"; sleep 2; check 
 tap_text "category folders"; sleep 2; tap_text "□ one-handed"; sleep 2; check "ONE-HANDED LAYOUT" "ALL · ONE-HANDED"; shot 03e-drawer-onehanded
 tap_text "one-handed"; sleep 2; tap_text "□ smart categories"; sleep 2
 tap_exact "EDIT"; sleep 2; check "CATEGORY EDIT MODE" "+ NEW CATEGORY"
-tap_text "+ new category"; sleep 2; tap_edit 1; adb shell input text "daily"; sleep 1; tap_exact "CREATE"; sleep 2
+tap_text "+ new category"; sleep 2; tap_edit -1; adb shell input text "daily"; sleep 1; shot 03f1-new-category-sheet; tap_exact "CREATE"; sleep 2
 check "CUSTOM CATEGORY CREATED" "DAILY"; shot 03f-drawer-edit
 tap_exact "DONE"; sleep 1
 tap_text "search apps"; adb shell input text "chrom"; sleep 2
 tap_text "chrome" long; tap_text "category:"; sleep 1; tap_text "□ daily"; sleep 2; shot 03g0-category-menu
+if has "AUTOMATIC (CRIMSON"; then back; fi
 tap_text "chrome" long; check "USER CATEGORY OVERRIDE APPLIED" "CATEGORY: DAILY (YOURS)"; shot 03g-override
-tap_text "move to private folder"; sleep 2
+tap_text "move to private folder"; sleep 2; if has "PIN TO HOME"; then back; fi
 check "PRIVATE APP HIDDEN FROM DRAWER SEARCH" "NO MATCHING APPS"
 tap_text "✕"; sleep 1; check "PRIVATE FOLDER LOCKED SECTION" "PRIVATE · 1"
 tap_text "unlock"; sleep 2; shot 03h-private-needs-lock
@@ -209,24 +210,38 @@ im.save('/tmp/crimson-test.jpg',quality=85)
 PY
 adb push /tmp/crimson-test.jpg /sdcard/Pictures/crimson-test.jpg > /dev/null; sleep 2
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/crimson-test.jpg > /dev/null 2>&1; sleep 4
-MID=$(adb shell content query --uri content://media/external/images/media --projection _id:_display_name | grep "crimson-test" | grep -o "_id=[0-9]*" | head -1 | cut -d= -f2)
-echo "media id: $MID" >> "$OUT/install.txt"
-if [ -n "$MID" ]; then
-  adb shell am start -a android.intent.action.SEND -t image/jpeg --eu android.intent.extra.STREAM content://media/external/images/media/$MID --grant-read-uri-permission -n $PKG/com.crimson.launcher.photos.SharePhotoActivity >> "$OUT/install.txt" 2>&1
-  sleep 8; adb logcat -d -s CrimsonPhoto >> "$OUT/install.txt"; adb shell input keyevent KEYCODE_HOME; sleep 3; shot 15a-photo-home
-  python3 - "$OUT/15a-photo-home.png" >> "$R" <<'PY'
+# Real user flow: Theme Studio → CHOOSE HOME PHOTO → Android Photo Picker → first photo.
+studio
+for i in 1 2 3 4 5 6 7 8 9 10; do if has "CHOOSE HOME PHOTO"; then break; fi; adb shell input swipe $CX $((H*85/100)) $CX $((H*40/100)) 300; sleep 1; done
+tap_text "choose home photo"; sleep 5; shot 15p-photo-picker
+dump; python3 - "$W" "$H" <<'PY'
+import re,sys,subprocess,xml.etree.ElementTree as E
+w,h=int(sys.argv[1]),int(sys.argv[2])
+root=E.parse('/tmp/ui.xml').getroot()
+for n in root.iter('node'):
+  d=(n.get('content-desc') or '').lower()
+  if d.startswith('photo') or 'photo taken' in d or d.startswith('image'):
+    x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds'))); subprocess.run(['adb','shell','input','tap',str((x1+x2)//2),str((y1+y2)//2)]); print('PICKED',d); break
+else:
+  subprocess.run(['adb','shell','input','tap',str(w//6),str(h*30//100)]); print('PICKED BY POSITION')
+PY
+sleep 6; adb logcat -d -s CrimsonPhoto >> "$OUT/install.txt"; shot 15q-after-pick
+check "PHOTO PICKER RETURNS INTO THEME STUDIO" "CHANGE HOME PHOTO"
+check "ACCENT EXTRACTED FROM PHOTO" "EXTRACTED ACCENT"; shot 15b-studio-photo
+tap_exact "APPLY"; sleep 2
+adb shell input keyevent KEYCODE_HOME; sleep 3; shot 15a-photo-home
+python3 - "$OUT/15a-photo-home.png" >> "$R" <<'PY'
 import sys
 from PIL import Image
 im=Image.open(sys.argv[1]).convert('RGB'); w,h=im.size
 px=list(im.crop((int(w*0.02),int(h*0.25),int(w*0.98),int(h*0.45))).getdata())
 teal=sum(1 for r,g,b in px if g>r+25 and b>r+25)
-print("PHOTO SHARED TO CRIMSON BECOMES HOME BACKGROUND (6000x4000 SOURCE):", "PASS" if teal > len(px)*0.3 else "FAIL", f"({teal}/{len(px)} teal px)")
+print("PICKED 6000x4000 PHOTO BECOMES HOME BACKGROUND:", "PASS" if teal > len(px)*0.3 else "FAIL", f"({teal}/{len(px)} teal px)")
 PY
-  check "UI READABLE OVER PHOTO" "SEARCH OR COMMAND"
-  studio; check "THEME STUDIO SEES CACHED PHOTO" "CHANGE HOME PHOTO"; check "ACCENT EXTRACTED FROM PHOTO" "EXTRACTED ACCENT"; shot 15b-studio-photo
-  tap_text "personal photo"; sleep 2; tap_exact "APPLY"; sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 3; shot 15c-personal-photo-theme
-  adb shell am kill $PKG; adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 6; shot 15d-photo-after-restart
-  python3 - "$OUT/15d-photo-after-restart.png" >> "$R" <<'PY'
+check "UI READABLE OVER PHOTO" "SEARCH OR COMMAND"
+studio; tap_text "personal photo"; sleep 2; tap_exact "APPLY"; sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 3; shot 15c-personal-photo-theme
+adb shell am kill $PKG; adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 6; shot 15d-photo-after-restart
+python3 - "$OUT/15d-photo-after-restart.png" >> "$R" <<'PY'
 import sys
 from PIL import Image
 im=Image.open(sys.argv[1]).convert('RGB'); w,h=im.size
@@ -234,9 +249,6 @@ px=list(im.crop((int(w*0.02),int(h*0.25),int(w*0.98),int(h*0.45))).getdata())
 teal=sum(1 for r,g,b in px if g>r+25 and b>r+25)
 print("PHOTO THEME PERSISTS AFTER PROCESS DEATH:", "PASS" if teal > len(px)*0.3 else "FAIL", f"({teal} teal px)")
 PY
-else
-  echo "PHOTO SHARED TO CRIMSON BECOMES HOME BACKGROUND: SKIPPED (media not indexed)" >> "$R"
-fi
 studio; tap_text "crimson cyberpunk"; sleep 1; tap_exact "APPLY"; sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 3; shot 15e-back-to-crimson
 L3=$(lum "$OUT/15e-back-to-crimson.png" 0.05 0.3 0.95 0.6)
 python3 -c "import sys; sys.exit(0 if $L3 < 0.25 else 1)" && echo "SWITCH BACK TO CRIMSON CYBERPUNK: PASS" >> "$R" || echo "SWITCH BACK TO CRIMSON CYBERPUNK: FAIL ($L3)" >> "$R"
@@ -277,9 +289,9 @@ if adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q
 adb shell input keyevent KEYCODE_BACK; sleep 2
 cc; tap_text "enable notification"; sleep 2
 adb shell cmd notification allow_listener $PKG/com.crimson.launcher.notifications.CrimsonNotificationListener; sleep 3
-adb shell cmd notification post -S bigtext -t "Bank" otp1 "482913 is your OTP for login" > /dev/null; sleep 1
-adb shell cmd notification post -S bigtext -t "Mega Sale" promo1 "Flat 50% off today only" > /dev/null; sleep 1
-adb shell cmd notification post -S bigtext -t "Asha" chat1 "See you at seven" > /dev/null; sleep 3
+adb shell "cmd notification post -S bigtext -t 'Bank' otp1 '482913 is your OTP for login'" > /dev/null; sleep 1
+adb shell "cmd notification post -S bigtext -t 'Mega Sale' promo1 'Flat 50 percent off sale today only'" > /dev/null; sleep 1
+adb shell "cmd notification post -S bigtext -t 'Asha' chat1 'See you at seven'" > /dev/null; sleep 3
 adb shell input keyevent KEYCODE_HOME; sleep 2; cc
 adb shell input swipe $CX $((H*80/100)) $CX $((H*30/100)) 400; sleep 2; shot 16d-notifications
 check "DASHBOARD SHOWS NOTIFICATIONS" "See you at seven"
@@ -287,10 +299,11 @@ check "OTP IS MASKED" "Verification code hidden"
 if grep -q "482913" /tmp/ui.xml; then echo "OTP DIGITS NEVER DISPLAYED: FAIL" >> "$R"; else echo "OTP DIGITS NEVER DISPLAYED: PASS" >> "$R"; fi
 check "PROMOTIONS CATEGORY" "PROMOTIONS"
 check "CRITICAL CATEGORY (OTP)" "CRITICAL"
+N0=$(adb shell cmd notification list 2>/dev/null | grep -c "com.android.shell")
 tap_exact "DISMISS"; sleep 3
-N=$(adb shell dumpsys notification --noredact | grep -c "pkg=com.android.shell")
-echo "METRIC SHELL NOTIFICATIONS AFTER ONE DISMISS: $N" >> "$R"
-if [ "$N" -lt 3 ]; then echo "DISMISS REMOVES THE REAL NOTIFICATION: PASS" >> "$R"; else echo "DISMISS REMOVES THE REAL NOTIFICATION: FAIL" >> "$R"; fi
+N=$(adb shell cmd notification list 2>/dev/null | grep -c "com.android.shell")
+echo "METRIC SHELL NOTIFICATIONS BEFORE/AFTER ONE DISMISS: $N0 -> $N" >> "$R"
+if [ "$N" -lt "$N0" ]; then echo "DISMISS REMOVES THE REAL NOTIFICATION: PASS" >> "$R"; else echo "DISMISS REMOVES THE REAL NOTIFICATION: FAIL" >> "$R"; fi
 if adb logcat -d | grep -q "See you at seven"; then echo "NOTIFICATION TEXT NOT IN LOGCAT: FAIL" >> "$R"; else echo "NOTIFICATION TEXT NOT IN LOGCAT: PASS" >> "$R"; fi
 adb shell cmd notification disallow_listener $PKG/com.crimson.launcher.notifications.CrimsonNotificationListener; sleep 2
 adb shell input keyevent KEYCODE_HOME; sleep 2; cc; adb shell input swipe $CX $((H*80/100)) $CX $((H*30/100)) 400; sleep 2
@@ -306,8 +319,9 @@ panel() { adb shell am start -n $ACT -a com.crimson.launcher.action.OPEN_PANEL -
 panel LOCK_STUDIO; check "LOCK SCREEN STUDIO OPENS" "LOCK SCREEN STUDIO"; check "8 CLOCK STYLES" "8 STYLES"; shot 17a-lock-studio
 for st in matrix reactor analog vertical elegant; do tap_exact "$(echo $st | tr a-z A-Z)"; sleep 1; done; shot 17b-lock-elegant
 check "LOCK PREVIEW RENDERS CHOSEN CLOCK" "Clock ELEGANT"
+adb shell input swipe $CX $((H*85/100)) $CX $((H*45/100)) 300; sleep 1; adb shell input swipe $CX $((H*85/100)) $CX $((H*45/100)) 300; sleep 2
 check "NATIVE VS PREVIEW LABELLED" "NATIVE · ANDROID LOCK SCREEN"
-check "COMPANION IS EXPERIMENTAL + OFF BY DEFAULT" "ENABLE COMPANION CLOCK"
+check "COMPANION IS EXPERIMENTAL + OFF BY DEFAULT" "ENABLE COMPANION CLOCK"; shot 17b2-lock-native
 panel CHARGE; check "CRIMSON CHARGE OPENS" "Crimson Charge"; shot 17c-charge
 dump; if grep -q "FULL IN\|NO ESTIMATE\|ON BATTERY\|CHARGING\|FULLY CHARGED" /tmp/ui.xml; then echo "CHARGE STATUS FROM ANDROID: PASS" >> "$R"; else echo "CHARGE STATUS FROM ANDROID: FAIL" >> "$R"; fi
 if adb shell dumpsys power | grep -i "wake lock" -A40 | grep -q "$PKG"; then echo "NO WAKE LOCK HELD ON CHARGE SCREEN: FAIL" >> "$R"; else echo "NO WAKE LOCK HELD ON CHARGE SCREEN: PASS" >> "$R"; fi
@@ -319,15 +333,15 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 # --- v2.1 Phase 5: universal search + commands ---
 openfind; adb shell input text "open%scontrol%scentre"; sleep 2; check "COMMAND: OPEN CONTROL CENTRE" "OPEN CONTROL CENTRE"
 openfind; adb shell input text "change%stheme%sto%socean"; sleep 2; check "COMMAND: THEME OCEAN" "THEME: OCEAN"
-tap_text "theme: ocean"; sleep 3; shot 18a-ocean
+tap_exact "THEME: OCEAN"; sleep 3; shot 18a-ocean
 openfind; adb shell input text "open%sfinance%sapps"; sleep 2; check "COMMAND: FINANCE APPS" "OPEN FINANCE APPS"
 openfind; adb shell input text "show%swork%snotifications"; sleep 2; check "COMMAND: WORK NOTIFICATIONS" "SHOW WORK NOTIFICATIONS"
 openfind; adb shell input text "increase%sbrightness"; sleep 2; check "COMMAND: BRIGHTNESS" "INCREASE BRIGHTNESS"
-B0=$(adb shell settings get system screen_brightness | tr -d '\r'); tap_text "increase brightness"; sleep 2; B1=$(adb shell settings get system screen_brightness | tr -d '\r')
+B0=$(adb shell settings get system screen_brightness | tr -d '\r'); tap_exact "INCREASE BRIGHTNESS"; sleep 2; B1=$(adb shell settings get system screen_brightness | tr -d '\r')
 if [ "$B1" -gt "$B0" ] 2>/dev/null; then echo "BRIGHTNESS COMMAND CHANGES REAL SETTING ($B0->$B1): PASS" >> "$R"; else echo "BRIGHTNESS COMMAND CHANGES REAL SETTING ($B0->$B1): FAIL" >> "$R"; fi
 openfind; adb shell input text "open%swifi%ssettings"; sleep 2; check "COMMAND: WIFI SETTINGS" "OPEN WI-FI SETTINGS"
 openfind; adb shell input text "talk%sto%schatgpt"; sleep 2; check "COMMAND: TALK TO CHATGPT" "TALK TO CHATGPT"
-openfind; adb shell input text "calculater"; sleep 2; check "SEARCH TYPO TOLERANCE (CALCULATER)" "Calculator"; shot 18b-typo
+openfind; adb shell input text "settigns"; sleep 2; check "SEARCH TYPO TOLERANCE (SETTIGNS -> SETTINGS APP)" 'text="Settings"'; shot 18b-typo
 openfind; adb shell input text "blutooth"; sleep 2; check "SEARCH TYPO TOLERANCE (BLUTOOTH SETTINGS)" "Bluetooth"
 studio; tap_text "crimson cyberpunk"; sleep 1; tap_exact "APPLY"; sleep 2
 adb shell input keyevent KEYCODE_HOME; sleep 2
