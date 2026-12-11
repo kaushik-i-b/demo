@@ -389,7 +389,10 @@ object VoiceHooks {
             state.partial != null -> "HEARD: ${state.partial!!.uppercase()}"
             else -> null
         }
-        return Controller(state.listening, status, { if (state.listening) session.stop() else startOrAsk() }) { startOrAsk() }
+        // Opening the local assistant starts listening only if the mic was already granted;
+        // the permission itself is only ever requested from an explicit MIC tap.
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(activity, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        return Controller(state.listening, status, { if (state.listening) session.stop() else startOrAsk() }) { if (granted) begin() }
     }
 }
 

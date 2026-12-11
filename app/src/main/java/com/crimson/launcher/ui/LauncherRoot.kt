@@ -150,6 +150,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
     fun buzz() { if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     fun goHome() {
         parentPanel = null
+        vm.searchQuery.value = ""
         panel = Panel.HOME; menuKey = null; folderId = null; customizeOpen = false; drawerQuery = ""; drawerCategory = null; commandVoice = false; keyboard?.hide()
     }
     fun open(p: Panel) { buzz(); panel = p; drawerFocus = false }
