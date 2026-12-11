@@ -52,15 +52,16 @@ PY
   sleep 1
 }
 
-tap_exact() {  # tap the first node whose text is exactly $1 (case-sensitive)
+tap_exact() {  # tap (or long-press with "long") the first non-editable node whose text is exactly $1
   dump
-  python3 - "$1" <<'PY'
+  python3 - "$1" "${2:-tap}" <<'PY'
 import re,sys,subprocess,xml.etree.ElementTree as E
-want=sys.argv[1]
+want=sys.argv[1]; mode=sys.argv[2]
 root=E.parse('/tmp/ui.xml').getroot()
 for n in root.iter('node'):
-  if (n.get('text') or '') == want:
-    x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds'))); subprocess.run(['adb','shell','input','tap',str((x1+x2)//2),str((y1+y2)//2)]); print('HIT',want); break
+  if (n.get('text') or '') == want and 'EditText' not in (n.get('class') or ''):
+    x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds'))); x=(x1+x2)//2; y=(y1+y2)//2
+    subprocess.run(['adb','shell','input','swipe',str(x),str(y),str(x),str(y),'1200'] if mode=='long' else ['adb','shell','input','tap',str(x),str(y)]); print('HIT',want); break
 else: print('MISS',want)
 PY
   sleep 2
@@ -117,12 +118,12 @@ tap_exact "EDIT"; sleep 2; check "CATEGORY EDIT MODE" "+ NEW CATEGORY"
 tap_text "+ new category"; sleep 2; tap_edit -1; adb shell input text "daily"; sleep 1; shot 03f1-new-category-sheet; adb shell input keyevent KEYCODE_ENTER; sleep 2
 tap_exact "DONE"; sleep 1; adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 2
 # Assign Maps (visible in TRAVEL) to the new category through the app menu; custom categories are listed first.
-tap_text "maps" long; tap_text "category:"; sleep 2; shot 03g0-category-menu
+tap_exact "Maps" long; tap_text "category:"; sleep 2; shot 03g0-category-menu
 check "CUSTOM CATEGORY CREATED (LISTED IN MOVE MENU)" "□ DAILY"
 tap_text "□ daily"; sleep 2
 if has "AUTOMATIC (CRIMSON"; then back; fi
-tap_edit 0; adb shell input text "maps"; sleep 2
-tap_text "maps" long; check "USER CATEGORY OVERRIDE APPLIED" "CATEGORY: DAILY (YOURS)"; shot 03g-override
+tap_edit 0; adb shell input text "maps"; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 1
+tap_exact "Maps" long; check "USER CATEGORY OVERRIDE APPLIED" "CATEGORY: DAILY (YOURS)"; shot 03g-override
 tap_text "move to private folder"; sleep 2; if has "PIN TO HOME"; then back; fi
 dump; if ! grep -q 'NO MATCHING APPS' /tmp/ui.xml; then for i in 1 2 3 4 5 6; do adb shell input keyevent KEYCODE_DEL; done; adb shell input text "maps"; sleep 2; fi
 check "PRIVATE APP HIDDEN FROM DRAWER SEARCH" "NO MATCHING APPS"; shot 03g2-private-hidden
@@ -133,8 +134,8 @@ check "CUSTOM CATEGORY SECTION IN DRAWER" "DAILY"
 tap_exact "UNLOCK"; sleep 3; shot 03h-private-needs-lock
 dump; if grep -q 'text="UNLOCK"' /tmp/ui.xml && ! grep -q 'text="LOCK"' /tmp/ui.xml; then echo "PRIVATE UNLOCK REFUSED WITHOUT SCREEN LOCK (NO BYPASS): PASS" >> "$R"; else echo "PRIVATE UNLOCK REFUSED WITHOUT SCREEN LOCK (NO BYPASS): FAIL" >> "$R"; fi
 adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 2
-tap_edit 0; adb shell input text "sett"; sleep 2
-tap_text "settings" long; check "LONG-PRESS APP -> MENU" "PIN TO HOME"; shot 07-app-menu
+tap_edit 0; adb shell input text "sett"; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 1
+tap_exact "Settings" long; check "LONG-PRESS APP -> MENU" "PIN TO HOME"; shot 07-app-menu
 tap_text "pin to home"; sleep 2; back
 check "PIN APPEARS ON HOME" "PINNED"; shot 08-home-pinned
 tap_text "cfg"; sleep 3; check "SETTINGS OPENS" "CONFIGURATION"

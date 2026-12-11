@@ -20,10 +20,11 @@ jobs:
       # Keeps the CI debug keystore stable across runs so updates install over each other.
       # The key lives only in the Actions cache — it is never committed.
       - name: Restore CI signing keystore
-        uses: actions/cache@v4
+        id: ks
+        uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
-          key: crimson-ci-debug-keystore-v1
+          key: crimson-ci-debug-keystore-v21
       # Optional, preferred: a stable dev key from a repository secret (base64 of a keystore with the
       # standard debug alias/passwords). Never printed, never committed. Without it the cached key is used.
       - name: Stable dev signing key from repository secret (optional)
@@ -63,6 +64,14 @@ jobs:
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           mkdir -p dist; $BT/apksigner verify --print-certs out/Crimson-AI-v2.1-dev.apk | grep -E "SHA-256|DN" > dist/signing-cert.txt || true
           sha256sum out/Crimson-AI-v2.1-dev.apk > dist/apk-sha256.txt
+      # Save the dev key right after it is created/used (not in a post step that can be skipped).
+      - name: Save CI signing keystore
+        if: steps.ks.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: crimson-ci-debug-keystore-v21
       - name: Lint
         if: success()
         continue-on-error: true
