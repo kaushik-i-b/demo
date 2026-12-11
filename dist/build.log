@@ -12,112 +12,154 @@ To honour the JVM settings for this build a single-use Daemon process will be fo
 Daemon will be stopped at the end of the build 
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app:preBuild UP-TO-DATE
-> Task :app:preDebugBuild UP-TO-DATE
-> Task :app:generateDebugBuildConfig
-> Task :app:generateDebugResValues
-> Task :app:checkDebugAarMetadata
-> Task :app:mapDebugSourceSetPaths
-> Task :app:generateDebugResources
-> Task :app:packageDebugResources
-> Task :app:mergeDebugResources
-> Task :app:createDebugCompatibleScreenManifests
-> Task :app:extractDeepLinksDebug
-> Task :app:parseDebugLocalResources
-> Task :app:processDebugMainManifest
-> Task :app:processDebugManifest
-> Task :app:preDebugUnitTestBuild UP-TO-DATE
-> Task :app:javaPreCompileDebug
-> Task :app:processDebugManifestForPackage
-> Task :app:javaPreCompileDebugUnitTest
-> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
-> Task :app:mergeDebugShaders
-> Task :app:compileDebugShaders NO-SOURCE
-> Task :app:generateDebugAssets UP-TO-DATE
-> Task :app:mergeDebugAssets
-> Task :app:compressDebugAssets
-> Task :app:processDebugResources
-> Task :app:mergeDebugJniLibFolders
-> Task :app:checkDebugDuplicateClasses
-> Task :app:desugarDebugFileDependencies
-> Task :app:compileDebugKotlin
-> Task :app:mergeExtDexDebug
-> Task :app:mergeLibDexDebug
-> Task :app:mergeDebugNativeLibs
-> Task :app:validateSigningDebug
-> Task :app:writeDebugAppMetadata
-> Task :app:writeDebugSigningConfigVersions
-> Task :app:preDevBuild UP-TO-DATE
-> Task :app:mergeDevJniLibFolders
+> Task :app:preFullDebugBuild UP-TO-DATE
+> Task :app:generateFullDebugBuildConfig
+> Task :app:generateFullDebugResValues
+> Task :app:checkFullDebugAarMetadata
+> Task :app:mapFullDebugSourceSetPaths
+> Task :app:generateFullDebugResources
+> Task :app:packageFullDebugResources
+> Task :app:mergeFullDebugResources
+> Task :app:createFullDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksFullDebug
+> Task :app:parseFullDebugLocalResources
+> Task :app:processFullDebugMainManifest
+> Task :app:processFullDebugManifest
+> Task :app:preFullDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileFullDebug
+> Task :app:javaPreCompileFullDebugUnitTest FROM-CACHE
+> Task :app:preLiteReleaseBuild UP-TO-DATE
+> Task :app:mergeLiteReleaseJniLibFolders
+> Task :app:processFullDebugManifestForPackage
+> Task :app:mergeLiteReleaseNativeLibs
 
-> Task :app:stripDebugDebugSymbols
+> Task :app:stripLiteReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so.
 
-> Task :app:mergeDevNativeLibs
 > Task :app:buildKotlinToolingMetadata
+> Task :app:extractLiteReleaseNativeSymbolTables
+> Task :app:processFullDebugResources
+> Task :app:checkLiteReleaseDuplicateClasses
+> Task :app:mergeLiteReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:generateLiteReleaseBuildConfig
+> Task :app:checkLiteReleaseAarMetadata
+> Task :app:generateLiteReleaseResValues
+> Task :app:mapLiteReleaseSourceSetPaths
+> Task :app:generateLiteReleaseResources
+> Task :app:packageLiteReleaseResources
+> Task :app:createLiteReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksLiteRelease FROM-CACHE
+> Task :app:parseLiteReleaseLocalResources
+> Task :app:processLiteReleaseMainManifest
+> Task :app:processLiteReleaseManifest
+> Task :app:javaPreCompileLiteRelease FROM-CACHE
+> Task :app:processLiteReleaseManifestForPackage
+> Task :app:mergeLiteReleaseArtProfile
+> Task :app:extractProguardFiles
+> Task :app:mergeLiteReleaseStartupProfile
+> Task :app:mergeLiteReleaseShaders
+> Task :app:compileLiteReleaseShaders NO-SOURCE
+> Task :app:generateLiteReleaseAssets UP-TO-DATE
+> Task :app:mergeLiteReleaseAssets
+> Task :app:mergeLiteReleaseResources
+> Task :app:compressLiteReleaseAssets
+> Task :app:extractLiteReleaseVersionControlInfo
+> Task :app:collectLiteReleaseDependencies
+> Task :app:processLiteReleaseResources
+> Task :app:sdkLiteReleaseDependencyData
+> Task :app:validateSigningLiteRelease
+> Task :app:writeLiteReleaseAppMetadata
+> Task :app:writeLiteReleaseSigningConfigVersions
+> Task :app:preFullReleaseBuild UP-TO-DATE
+> Task :app:mergeFullReleaseJniLibFolders
+> Task :app:mergeFullReleaseNativeLibs
+> Task :app:convertLinkedResourcesToProtoLiteRelease
 
-> Task :app:stripDevDebugSymbols
+> Task :app:stripFullReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so.
 
-> Task :app:checkDevDuplicateClasses
-> Task :app:generateDevBuildConfig
-> Task :app:extractDevNativeSymbolTables
-> Task :app:mergeDevNativeDebugMetadata NO-SOURCE
-> Task :app:checkDevAarMetadata
-> Task :app:generateDevResValues
-> Task :app:mapDevSourceSetPaths
-> Task :app:generateDevResources
-> Task :app:packageDevResources
-> Task :app:parseDevLocalResources
-> Task :app:createDevCompatibleScreenManifests
-> Task :app:extractDeepLinksDev FROM-CACHE
-> Task :app:processDevMainManifest
-> Task :app:processDevManifest
-> Task :app:processDevManifestForPackage
-> Task :app:javaPreCompileDev FROM-CACHE
-> Task :app:mergeDevResources
-> Task :app:mergeDevArtProfile
-> Task :app:extractProguardFiles
-> Task :app:mergeDevStartupProfile
-> Task :app:mergeDevShaders
-> Task :app:compileDevShaders NO-SOURCE
-> Task :app:generateDevAssets UP-TO-DATE
-> Task :app:mergeDevAssets
-> Task :app:compressDevAssets
-> Task :app:processDevResources
-> Task :app:extractDevVersionControlInfo
-> Task :app:optimizeDevResources
-> Task :app:collectDevDependencies
-> Task :app:sdkDevDependencyData
-> Task :app:validateSigningDev
-> Task :app:writeDevAppMetadata
-> Task :app:writeDevSigningConfigVersions
-> Task :app:compileDevKotlin
-> Task :app:compileDebugJavaWithJavac
-> Task :app:processDebugJavaRes
-> Task :app:bundleDebugClassesToCompileJar
-> Task :app:bundleDebugClassesToRuntimeJar
-> Task :app:dexBuilderDebug
-> Task :app:mergeDebugGlobalSynthetics
-> Task :app:mergeDebugJavaResource
-> Task :app:compileDevJavaWithJavac
-> Task :app:mergeDevGeneratedProguardFiles
-> Task :app:processDevJavaRes
-> Task :app:compileDebugUnitTestKotlin
-> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
-> Task :app:processDebugUnitTestJavaRes
-> Task :app:mergeProjectDexDebug
-> Task :app:mergeDevJavaResource
-> Task :app:expandDevArtProfileWildcards
-> Task :app:testDebugUnitTest
-> Task :app:packageDebug
-> Task :app:createDebugApkListingFileRedirect
-> Task :app:assembleDebug
-> Task :app:minifyDevWithR8
-> Task :app:compileDevArtProfile
-> Task :app:packageDev
-> Task :app:createDevApkListingFileRedirect
-> Task :app:assembleDev
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1796983647710.json
+> Task :app:checkFullReleaseDuplicateClasses
+> Task :app:extractFullReleaseNativeSymbolTables FROM-CACHE
+> Task :app:mergeFullReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:generateFullReleaseBuildConfig
+> Task :app:checkFullReleaseAarMetadata
+> Task :app:generateFullReleaseResValues FROM-CACHE
+> Task :app:mapFullReleaseSourceSetPaths
+> Task :app:generateFullReleaseResources
+> Task :app:packageFullReleaseResources
+> Task :app:parseFullReleaseLocalResources FROM-CACHE
+> Task :app:createFullReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksFullRelease FROM-CACHE
+> Task :app:processFullReleaseMainManifest
+> Task :app:processFullReleaseManifest
+> Task :app:processFullReleaseManifestForPackage
+> Task :app:javaPreCompileFullRelease FROM-CACHE
+> Task :app:mergeFullReleaseArtProfile
+> Task :app:mergeFullReleaseStartupProfile
+> Task :app:mergeFullReleaseShaders
+> Task :app:compileFullReleaseShaders NO-SOURCE
+> Task :app:generateFullReleaseAssets UP-TO-DATE
+> Task :app:mergeFullReleaseAssets
+> Task :app:compressFullReleaseAssets FROM-CACHE
+> Task :app:extractFullReleaseVersionControlInfo
+> Task :app:collectFullReleaseDependencies
+> Task :app:sdkFullReleaseDependencyData
+> Task :app:validateSigningFullRelease
+> Task :app:writeFullReleaseAppMetadata
+> Task :app:writeFullReleaseSigningConfigVersions
+> Task :app:generateFullReleaseFeatureMetadata
+> Task :app:processApplicationManifestFullReleaseForBundle
+> Task :app:configureFullReleaseDependencies
+> Task :app:parseFullReleaseIntegrityConfig
+> Task :app:mergeFullReleaseResources
+> Task :app:processFullReleaseResources
+> Task :app:convertLinkedResourcesToProtoFullRelease
+> Task :app:bundleFullReleaseResources
+> Task :app:compileFullDebugKotlin
+> Task :app:compileLiteReleaseKotlin
+> Task :app:compileFullReleaseKotlin
+> Task :app:compileFullDebugJavaWithJavac
+> Task :app:processFullDebugJavaRes
+> Task :app:bundleFullDebugClassesToCompileJar
+> Task :app:bundleFullDebugClassesToRuntimeJar
+> Task :app:compileLiteReleaseJavaWithJavac
+> Task :app:mergeLiteReleaseGeneratedProguardFiles
+> Task :app:processLiteReleaseJavaRes
+> Task :app:expandLiteReleaseArtProfileWildcards
+> Task :app:mergeLiteReleaseJavaResource
+> Task :app:compileFullReleaseJavaWithJavac
+> Task :app:compileFullDebugUnitTestKotlin
+> Task :app:compileFullDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processFullDebugUnitTestJavaRes
+> Task :app:testFullDebugUnitTest
+> Task :app:mergeFullReleaseGeneratedProguardFiles
+> Task :app:processFullReleaseJavaRes
+> Task :app:mergeFullReleaseJavaResource
+> Task :app:expandFullReleaseArtProfileWildcards
+> Task :app:minifyLiteReleaseWithR8
+> Task :app:compileLiteReleaseArtProfile
+> Task :app:shrinkLiteReleaseRes
+> Task :app:convertShrunkResourcesToBinaryLiteRelease
+> Task :app:optimizeLiteReleaseResources
+> Task :app:packageLiteRelease
+> Task :app:createLiteReleaseApkListingFileRedirect
+> Task :app:assembleLiteRelease
+> Task :app:minifyFullReleaseWithR8
+> Task :app:buildFullReleasePreBundle
+> Task :app:compileFullReleaseArtProfile
+> Task :app:packageFullReleaseBundle
+> Task :app:shrinkFullReleaseRes
+> Task :app:convertShrunkResourcesToBinaryFullRelease
+> Task :app:optimizeFullReleaseResources
+> Task :app:packageFullRelease
+> Task :app:createFullReleaseApkListingFileRedirect
+> Task :app:assembleFullRelease
+> Task :app:shrinkBundleFullReleaseResources
+> Task :app:signFullReleaseBundle
+> Task :app:produceFullReleaseBundleIdeListingFile
+> Task :app:createFullReleaseBundleListingFileRedirect
+> Task :app:bundleFullRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1797012841473.json
 
-BUILD SUCCESSFUL in 3m 58s
-87 actionable tasks: 85 executed, 2 from cache
+BUILD SUCCESSFUL in 3m 41s
+127 actionable tasks: 118 executed, 9 from cache

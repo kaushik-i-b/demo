@@ -1,150 +1,150 @@
-12-11 10:35:02.141 12242 12242 D AndroidRuntime: Shutting down VM
-12-11 10:35:07.090 12265 12265 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:35:07.093 12265 12265 I AndroidRuntime: Using default boot image
-12-11 10:35:07.093 12265 12265 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:35:07.164 12265 12265 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:35:08.243 12265 12265 D AndroidRuntime: Shutting down VM
-12-11 10:35:13.195 12287 12287 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:35:13.198 12287 12287 I AndroidRuntime: Using default boot image
-12-11 10:35:13.198 12287 12287 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:35:13.269 12287 12287 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:35:14.315 12287 12287 D AndroidRuntime: Shutting down VM
-12-11 10:35:25.641 12324 12324 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:35:25.644 12324 12324 I AndroidRuntime: Using default boot image
-12-11 10:35:25.644 12324 12324 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:35:25.714 12324 12324 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:35:26.748 12324 12324 D AndroidRuntime: Shutting down VM
-12-11 10:35:27.897   523   543 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.crimson.launcher.dev/com.crimson.launcher.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
-12-11 10:35:27.898   839   871 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{com.crimson.launcher.dev/com.crimson.launcher.MainActivity}
-12-11 10:35:27.900 10305 10305 I ImeTracker: com.crimson.launcher.dev:5ea37e88: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
-12-11 10:35:27.900 10305 10305 I ImeTracker: com.crimson.launcher.dev:5ea37e88: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
-12-11 10:35:29.952 12350 12350 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:35:29.955 12350 12350 I AndroidRuntime: Using default boot image
-12-11 10:35:29.955 12350 12350 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:35:30.027 12350 12350 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:35:31.055 12350 12350 D AndroidRuntime: Shutting down VM
-12-11 10:35:35.993 12373 12373 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:35:35.996 12373 12373 I AndroidRuntime: Using default boot image
-12-11 10:35:35.996 12373 12373 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:35:36.070 12373 12373 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:35:37.127 12373 12373 D AndroidRuntime: Shutting down VM
-12-11 10:35:42.064 12394 12394 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:35:42.067 12394 12394 I AndroidRuntime: Using default boot image
-12-11 10:35:42.067 12394 12394 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:35:42.140 12394 12394 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:35:43.204 12394 12394 D AndroidRuntime: Shutting down VM
-12-11 10:35:44.100 10305 10305 I ImeTracker: com.crimson.launcher.dev:c93ebcad: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
-12-11 10:35:44.100 10305 10305 I ImeTracker: com.crimson.launcher.dev:c93ebcad: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
-12-11 10:35:49.151 12418 12418 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:35:49.154 12418 12418 I AndroidRuntime: Using default boot image
-12-11 10:35:49.154 12418 12418 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:35:49.222 12418 12418 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:35:50.246 12418 12418 D AndroidRuntime: Shutting down VM
-12-11 10:35:51.390 12438 12438 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:35:51.393 12438 12438 I AndroidRuntime: Using default boot image
-12-11 10:35:51.393 12438 12438 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:35:51.465 12438 12438 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:35:52.496 12438 12438 D AndroidRuntime: Shutting down VM
-12-11 10:35:58.454 12461 12461 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:35:58.456 12461 12461 I AndroidRuntime: Using default boot image
-12-11 10:35:58.456 12461 12461 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:35:58.527 12461 12461 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:35:59.565 12461 12461 D AndroidRuntime: Shutting down VM
-12-11 10:36:00.432   523  1986 I ActivityManager: Force stopping com.crimson.launcher.dev appid=10192 user=0: from pid 12485
-12-11 10:36:00.432   523  1986 I ActivityManager: Killing 10305:com.crimson.launcher.dev/u0a192 (adj 0): stop com.crimson.launcher.dev due to from pid 12485
-12-11 10:36:00.433   523  1986 W ActivityTaskManager: Force removing ActivityRecord{1ffad3a u0 com.crimson.launcher.dev/com.crimson.launcher.MainActivity t11 f}}: app died, no saved state
-12-11 10:36:00.435   523   523 V NotificationListeners: 0 notification listener connection lost: ComponentInfo{com.crimson.launcher.dev/com.crimson.launcher.notifications.CrimsonNotificationListener}
-12-11 10:36:00.435   523   523 W NotificationListeners: 0 notification listener binding died: ComponentInfo{com.crimson.launcher.dev/com.crimson.launcher.notifications.CrimsonNotificationListener}
-12-11 10:36:00.438   839   871 V WindowManagerShell: Transition requested: android.os.BinderProxy@b4b138e TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=11 displayId=0 isRunning=false baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.crimson.launcher.dev/com.crimson.launcher.MainActivity } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{com.crimson.launcher.dev/com.crimson.launcher.MainActivity} numActivities=0 lastActiveTime=961818 supportsMultiWindow=false resizeMode=0 isResizeable=false minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@cc0c7af} topActivityType=2 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
-12-11 10:36:00.454   523  1837 I ImeTracker: com.crimson.launcher.dev:3c1c81f5: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
-12-11 10:36:00.454   523  1837 I ImeTracker: com.crimson.launcher.dev:3c1c81f5: onCancelled at PHASE_SERVER_SHOULD_HIDE
-12-11 10:36:00.454   523  1837 I WindowManager: WIN DEATH: Window{5cd298e u0 com.crimson.launcher.dev/com.crimson.launcher.MainActivity}
-12-11 10:36:00.454   523  1837 W InputManager-JNI: Input channel object '5cd298e com.crimson.launcher.dev/com.crimson.launcher.MainActivity (client)' was disposed without first being removed with the input manager!
-12-11 10:36:00.456   523   766 D ConnectivityService: releasing NetworkRequest [ REQUEST id=161, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.crimson.launcher.dev UnderlyingNetworks: Null] ] (release request)
-12-11 10:36:00.489   523  1986 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.crimson.launcher.dev/com.crimson.launcher.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
-12-11 10:36:00.492  1052  1052 D CarrierSvcBindHelper: onHandleForceStop: [com.crimson.launcher.dev]
-12-11 10:36:00.494   523   545 W ActivityManager: ProcessRecord{fc92dc7 0:com.crimson.launcher.dev/u0a192} is attached to a previous process 10305
-12-11 10:36:00.497   523  2580 V ActivityManager: Got obituary of 10305:com.crimson.launcher.dev
-12-11 10:36:00.506   523  1973 D NotificationListeners: Removing active service ComponentInfo{com.crimson.launcher.dev/com.crimson.launcher.notifications.CrimsonNotificationListener}
-12-11 10:36:00.508   523   553 I ActivityManager: Start proc 12492:com.crimson.launcher.dev/u0a192 for top-activity {com.crimson.launcher.dev/com.crimson.launcher.MainActivity}
-12-11 10:36:00.512   523   523 V NotificationListeners: enabling notification listener for 0: ComponentInfo{com.crimson.launcher.dev/com.crimson.launcher.notifications.CrimsonNotificationListener}
-12-11 10:36:00.512   523   523 V NotificationListeners: binding: Intent { act=android.service.notification.NotificationListenerService cmp=com.crimson.launcher.dev/com.crimson.launcher.notifications.CrimsonNotificationListener (has extras) }
-12-11 10:36:00.559 12492 12492 D nativeloader: Configuring clns-6 for other apk /data/app/~~84drELw3D7fIXZ9cYRZNBQ==/com.crimson.launcher.dev-Vb5iWC76mInpgK3Kam7Umw==/base.apk. target_sdk_version=35, uses_libraries=, library_path=/data/app/~~84drELw3D7fIXZ9cYRZNBQ==/com.crimson.launcher.dev-Vb5iWC76mInpgK3Kam7Umw==/lib/x86_64:/data/app/~~84drELw3D7fIXZ9cYRZNBQ==/com.crimson.launcher.dev-Vb5iWC76mInpgK3Kam7Umw==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.crimson.launcher.dev
-12-11 10:36:00.577   523   543 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.crimson.launcher.dev/com.crimson.launcher.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
-12-11 10:36:00.584   839   871 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{com.crimson.launcher.dev/com.crimson.launcher.MainActivity}
-12-11 10:36:00.584 12492 12492 V GraphicsEnvironment: ANGLE GameManagerService for com.crimson.launcher.dev: false
-12-11 10:36:00.584 12492 12492 V GraphicsEnvironment: com.crimson.launcher.dev is not listed in per-application setting
-12-11 10:36:00.744   523   523 V NotificationListeners: 0 notification listener service connected: ComponentInfo{com.crimson.launcher.dev/com.crimson.launcher.notifications.CrimsonNotificationListener}
-12-11 10:36:00.800   523   923 D CoreBackPreview: Window{99ea181 u0 com.crimson.launcher.dev/com.crimson.launcher.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@1d1ecf1, mPriority=0, mIsAnimationCallback=false}
-12-11 10:36:00.963   523   546 W WindowManager: Failed to deliver inset control state change to w=Window{5cd298e u0 com.crimson.launcher.dev/com.crimson.launcher.MainActivity EXITING}
-12-11 10:36:02.128   523   542 I ActivityTaskManager: Displayed com.crimson.launcher.dev/com.crimson.launcher.MainActivity for user 0: +1s642ms
-12-11 10:36:02.128   523   542 V WindowManager: Sent Transition #64 createdAt=12-11 10:36:00.433 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=11 displayId=0 isRunning=false baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.crimson.launcher.dev/com.crimson.launcher.MainActivity } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{com.crimson.launcher.dev/com.crimson.launcher.MainActivity} numActivities=0 lastActiveTime=961818 supportsMultiWindow=false resizeMode=0 isResizeable=false minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{3fa127f Task{5809deb #11 type=home A=10192:com.crimson.launcher.dev}}} topActivityType=2 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
-12-11 10:36:02.128   523   542 V WindowManager:     info={id=64 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{1da06f8 Task{1cc2708 #14 type=home A=10192:com.crimson.launcher.dev}}} m=OPEN f=MOVE_TO_TOP leash=Surface(name=Task=14)/@0xc06bb55 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0},{WCT{RemoteToken{3fa127f Task{5809deb #11 type=home A=10192:com.crimson.launcher.dev}}} m=CLOSE f=NONE leash=Surface(name=Task=11)/@0xfcd8420 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0}]}
-12-11 10:36:02.133   523  1980 W WindowManager: Exception thrown during dispatchAppVisibility Window{5cd298e u0 com.crimson.launcher.dev/com.crimson.launcher.MainActivity EXITING}
-12-11 10:36:02.651   523  1980 D ConnectivityService: requestNetwork for uid/pid:10192/12492 activeRequest: null callbackRequest: 169 [NetworkRequest [ REQUEST id=170, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.crimson.launcher.dev UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
-12-11 10:36:02.665   523   759 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=170, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.crimson.launcher.dev UnderlyingNetworks: Null] ]
-12-11 10:36:02.665   523   759 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=170, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.crimson.launcher.dev UnderlyingNetworks: Null] ]
-12-11 10:36:02.665   523   759 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=170, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.crimson.launcher.dev UnderlyingNetworks: Null] ]
-12-11 10:36:02.668   523   759 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=170, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.crimson.launcher.dev UnderlyingNetworks: Null] ]
-12-11 10:36:02.704   523  1980 I ImeTracker: com.crimson.launcher.dev:57611840: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
-12-11 10:36:02.704   523  1980 I ImeTracker: com.crimson.launcher.dev:57611840: onCancelled at PHASE_SERVER_SHOULD_HIDE
-12-11 10:36:02.708  1547  1547 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.crimson.launcher.dev fieldId=0 fieldName=null extras=null}, false)
-12-11 10:36:06.364 12492 12533 D ProfileInstaller: Skipping profile installation for com.crimson.launcher.dev
-12-11 10:36:06.670 12534 12534 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:36:06.673 12534 12534 I AndroidRuntime: Using default boot image
-12-11 10:36:06.673 12534 12534 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:36:06.744 12534 12534 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:36:07.822 12534 12534 D AndroidRuntime: Shutting down VM
-12-11 10:36:08.709 12551 12551 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:36:08.712 12551 12551 I AndroidRuntime: Using default boot image
-12-11 10:36:08.712 12551 12551 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:36:08.782 12551 12551 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:36:09.824 12551 12551 D AndroidRuntime: Shutting down VM
-12-11 10:36:10.498   523   523 V NotificationListeners: Not registering ComponentInfo{com.crimson.launcher.dev/com.crimson.launcher.notifications.CrimsonNotificationListener} is already bound
-12-11 10:36:14.767 12574 12574 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:36:14.770 12574 12574 I AndroidRuntime: Using default boot image
-12-11 10:36:14.770 12574 12574 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:36:14.841 12574 12574 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:36:15.910 12574 12574 D AndroidRuntime: Shutting down VM
-12-11 10:36:18.155 12596 12596 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:36:18.158 12596 12596 I AndroidRuntime: Using default boot image
-12-11 10:36:18.158 12596 12596 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:36:18.232 12596 12596 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:36:19.297 12596 12596 D AndroidRuntime: Shutting down VM
-12-11 10:36:21.646 12618 12618 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:36:21.649 12618 12618 I AndroidRuntime: Using default boot image
-12-11 10:36:21.649 12618 12618 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:36:21.720 12618 12618 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:36:22.793 12618 12618 D AndroidRuntime: Shutting down VM
-12-11 10:36:25.023 12639 12639 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:36:25.025 12639 12639 I AndroidRuntime: Using default boot image
-12-11 10:36:25.025 12639 12639 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:36:25.098 12639 12639 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:36:26.154 12639 12639 D AndroidRuntime: Shutting down VM
-12-11 10:36:28.473 12660 12660 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:36:28.476 12660 12660 I AndroidRuntime: Using default boot image
-12-11 10:36:28.476 12660 12660 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:36:28.548 12660 12660 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:36:29.588 12660 12660 D AndroidRuntime: Shutting down VM
-12-11 10:36:31.907 12682 12682 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:36:31.910 12682 12682 I AndroidRuntime: Using default boot image
-12-11 10:36:31.910 12682 12682 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:36:31.985 12682 12682 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:36:33.060 12682 12682 D AndroidRuntime: Shutting down VM
-12-11 10:36:35.461 12704 12704 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:36:35.464 12704 12704 I AndroidRuntime: Using default boot image
-12-11 10:36:35.464 12704 12704 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:36:35.535 12704 12704 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:36:36.583 12704 12704 D AndroidRuntime: Shutting down VM
-12-11 10:36:39.484 12721 12721 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:36:39.486 12721 12721 I AndroidRuntime: Using default boot image
-12-11 10:36:39.487 12721 12721 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:36:39.561 12721 12721 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:36:40.606 12721 12721 D AndroidRuntime: Shutting down VM
-12-11 10:36:41.490 12738 12738 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-11 10:36:41.493 12738 12738 I AndroidRuntime: Using default boot image
-12-11 10:36:41.493 12738 12738 I AndroidRuntime: Leaving lock profiling enabled
-12-11 10:36:41.564 12738 12738 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-11 10:36:42.611 12738 12738 D AndroidRuntime: Shutting down VM
-12-11 10:36:43.472 12492 12492 I ImeTracker: com.crimson.launcher.dev:c62d2e87: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
-12-11 10:36:43.473 12492 12492 I ImeTracker: com.crimson.launcher.dev:c62d2e87: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-11 18:49:46.118   517   535 V WindowManager:     info={id=110 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{ec85d4c Task{458facf #15 type=home A=10192:com.crimson.ai}}} m=OPEN f=MOVE_TO_TOP leash=Surface(name=Task=15)/@0x93a40d9 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0},{WCT{RemoteToken{fccffc5 Task{5fbae11 #11 type=home A=10192:com.crimson.ai}}} m=CLOSE f=NONE leash=Surface(name=Task=11)/@0x2002e0e sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0}]}
+12-11 18:49:46.122   517  2467 W WindowManager: Exception thrown during dispatchAppVisibility Window{f8e65a7 u0 com.crimson.ai/com.crimson.launcher.MainActivity EXITING}
+12-11 18:49:46.150   517  1165 D ConnectivityService: requestNetwork for uid/pid:10192/15039 activeRequest: null callbackRequest: 176 [NetworkRequest [ REQUEST id=177, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.crimson.ai UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-11 18:49:46.153   517   751 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=177, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.crimson.ai UnderlyingNetworks: Null] ]
+12-11 18:49:46.153   517   751 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=177, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.crimson.ai UnderlyingNetworks: Null] ]
+12-11 18:49:46.153   517   751 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=177, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.crimson.ai UnderlyingNetworks: Null] ]
+12-11 18:49:46.153   517   751 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=177, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.crimson.ai UnderlyingNetworks: Null] ]
+12-11 18:49:46.193   517  1165 I ImeTracker: com.crimson.ai:e1a7937c: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-11 18:49:46.193   517  1165 I ImeTracker: com.crimson.ai:e1a7937c: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-11 18:49:46.196  1537  1537 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.crimson.ai fieldId=0 fieldName=null extras=null}, false)
+12-11 18:49:50.414 15039 15078 D ProfileInstaller: Skipping profile installation for com.crimson.ai
+12-11 18:49:51.358 15079 15079 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:49:51.361 15079 15079 I AndroidRuntime: Using default boot image
+12-11 18:49:51.361 15079 15079 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:49:51.431 15079 15079 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:49:52.512 15079 15079 D AndroidRuntime: Shutting down VM
+12-11 18:49:53.389 15096 15096 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:49:53.392 15096 15096 I AndroidRuntime: Using default boot image
+12-11 18:49:53.392 15096 15096 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:49:53.451 15096 15096 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:49:54.494 15096 15096 D AndroidRuntime: Shutting down VM
+12-11 18:49:55.278   517   517 V NotificationListeners: Not registering ComponentInfo{com.crimson.ai/com.crimson.launcher.notifications.CrimsonNotificationListener} is already bound
+12-11 18:49:59.444 15121 15121 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:49:59.446 15121 15121 I AndroidRuntime: Using default boot image
+12-11 18:49:59.446 15121 15121 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:49:59.507 15121 15121 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:50:00.573 15121 15121 D AndroidRuntime: Shutting down VM
+12-11 18:50:02.907 15143 15143 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:50:02.909 15143 15143 I AndroidRuntime: Using default boot image
+12-11 18:50:02.909 15143 15143 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:50:02.972 15143 15143 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:50:04.024 15143 15143 D AndroidRuntime: Shutting down VM
+12-11 18:50:06.384 15165 15165 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:50:06.386 15165 15165 I AndroidRuntime: Using default boot image
+12-11 18:50:06.386 15165 15165 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:50:06.450 15165 15165 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:50:07.491 15165 15165 D AndroidRuntime: Shutting down VM
+12-11 18:50:09.703 15187 15187 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:50:09.705 15187 15187 I AndroidRuntime: Using default boot image
+12-11 18:50:09.705 15187 15187 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:50:09.768 15187 15187 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:50:10.811 15187 15187 D AndroidRuntime: Shutting down VM
+12-11 18:50:13.204 15209 15209 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:50:13.207 15209 15209 I AndroidRuntime: Using default boot image
+12-11 18:50:13.207 15209 15209 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:50:13.267 15209 15209 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:50:14.308 15209 15209 D AndroidRuntime: Shutting down VM
+12-11 18:50:16.214 15039 15046 W com.crimson.ai: Cleared Reference was only reachable from finalizer (only reported once)
+12-11 18:50:16.600 15231 15231 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:50:16.602 15231 15231 I AndroidRuntime: Using default boot image
+12-11 18:50:16.602 15231 15231 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:50:16.663 15231 15231 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:50:17.696 15231 15231 D AndroidRuntime: Shutting down VM
+12-11 18:50:20.003 15254 15254 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:50:20.005 15254 15254 I AndroidRuntime: Using default boot image
+12-11 18:50:20.005 15254 15254 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:50:20.066 15254 15254 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:50:21.103 15254 15254 D AndroidRuntime: Shutting down VM
+12-11 18:50:23.986 15270 15270 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:50:23.988 15270 15270 I AndroidRuntime: Using default boot image
+12-11 18:50:23.988 15270 15270 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:50:24.051 15270 15270 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:50:25.084 15270 15270 D AndroidRuntime: Shutting down VM
+12-11 18:50:25.957 15287 15287 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:50:25.960 15287 15287 I AndroidRuntime: Using default boot image
+12-11 18:50:25.960 15287 15287 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:50:26.024 15287 15287 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:50:26.217 15039 15045 I com.crimson.ai: JIT allocated 52KB for compiled code of void H1.p0.a(E.p, int)
+12-11 18:50:26.217 15039 15045 I com.crimson.ai: Compiler allocated 7865KB to compile void H1.p0.a(E.p, int)
+12-11 18:50:27.079 15287 15287 D AndroidRuntime: Shutting down VM
+12-11 18:50:27.940 15039 15039 I ImeTracker: com.crimson.ai:47fc756e: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-11 18:50:27.940 15039 15039 I ImeTracker: com.crimson.ai:47fc756e: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-11 18:50:33.309 15323 15325 W ziparchive: Unable to open '/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/base.dm': No such file or directory
+12-11 18:50:33.309 15323 15325 W ziparchive: Unable to open '/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/base.dm': No such file or directory
+12-11 18:50:33.313 15323 15325 I artd    : Running dex2oat: /apex/com.android.art/bin/art_exec --drop-capabilities --set-task-profile=Dex2OatBootComplete --set-priority=background --keep-fds=7:8:9:10 -- /apex/com.android.art/bin/dex2oat64 --zip-fd=7 --zip-location=/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/base.apk --oat-fd=8 --oat-location=/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/oat/x86_64/base.odex --output-vdex-fd=9 --swap-fd=10 --class-loader-context=PCL[] --classpath-dir=/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw== --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=install --compact-dex-level=none --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:35 --runtime-arg -Xhidden-api-policy:enabled --runtime-arg -Xms64m --runtime-arg -Xmx512m --comments=app-version-name:2.1.1-lite,app-version-code:22,art-version:340818082
+12-11 18:50:33.313 15323 15325 I artd    : Opened FDs: 7:/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/base.apk 8:/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/oat/x86_64/base.odex.JnoZJb.tmp 9:/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/oat/x86_64/base.vdex.ROaaew.tmp 10:/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/oat/x86_64/base.odex.swap.SmDSQK.tmp 
+12-11 18:50:33.357 15326 15326 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=7 --zip-location=/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/base.apk --oat-fd=8 --oat-location=/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/oat/x86_64/base.odex --output-vdex-fd=9 --swap-fd=10 --class-loader-context=PCL[] --classpath-dir=/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw== --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=install --compact-dex-level=none --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:35 --runtime-arg -Xhidden-api-policy:enabled --runtime-arg -Xms64m --runtime-arg -Xmx512m --comments=app-version-name:2.1.1-lite,app-version-code:22,art-version:340818082
+12-11 18:50:33.357 15326 15326 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --output-vdex-fd=9 --class-loader-context=PCL[] --classpath-dir=/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw== --compiler-filter=verify --compilation-reason=install --compact-dex-level=none --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --comments=app-version-name:2.1.1-lite,app-version-code:22,art-version:340818082
+12-11 18:50:33.493   517   568 I ArtService: Dexopt result: [packageName = com.crimson.ai.lite] DexContainerFileDexoptResult{dexContainerFile=/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/base.apk, primaryAbi=true, abi=x86_64, actualCompilerFilter=verify, status=PERFORMED, dex2oatWallTimeMillis=186, dex2oatCpuTimeMillis=210, sizeBytes=118032, sizeBeforeBytes=0}
+12-11 18:50:33.495   517   568 V BackupManagerService: [UserID:0] restoreAtInstall pkg=com.crimson.ai.lite token=2 restoreSet=0
+12-11 18:50:33.515  1042  1042 D CarrierSvcBindHelper: onPackageAdded: com.crimson.ai.lite
+12-11 18:50:33.526   517   800 I SdkSandboxManager: No SDKs used. Skipping SDK data reconcilation for CallingInfo{mUid=10193, mPackageName='com.crimson.ai.lite, mAppProcessToken='null'}
+12-11 18:50:33.556  1042  1342 D ImsResolver: maybeAddedImsService, packageName: com.crimson.ai.lite
+12-11 18:50:33.563  1042  1042 D CarrierSvcBindHelper: onPackageModified: com.crimson.ai.lite
+12-11 18:50:33.572  1042  1342 D ImsResolver: maybeAddedImsService, packageName: com.crimson.ai.lite
+12-11 18:50:33.605  8363  8363 I SafetyLabelChangedBroadcastReceiver: received broadcast packageName: com.crimson.ai.lite, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+12-11 18:50:33.622   517  2467 I ConditionProviders:  Allowing condition provider com.crimson.ai.lite/com.crimson.launcher.notifications.CrimsonNotificationListener (userSet: true)
+12-11 18:50:33.623   517  2467 I NotificationListeners:  Allowing notification listener com.crimson.ai.lite/com.crimson.launcher.notifications.CrimsonNotificationListener (userSet: true)
+12-11 18:50:33.623   517  2467 W NotificationListeners: Not binding notification listener service ComponentInfo{com.crimson.ai.lite/com.crimson.launcher.notifications.CrimsonNotificationListener}: service not found
+12-11 18:50:33.623   517  2467 V NotificationListeners: enabling notification listener for 0: ComponentInfo{com.crimson.ai/com.crimson.launcher.notifications.CrimsonNotificationListener}
+12-11 18:50:33.623   517  2467 V NotificationListeners: Not registering ComponentInfo{com.crimson.ai/com.crimson.launcher.notifications.CrimsonNotificationListener} is already bound
+12-11 18:50:33.652  1618  1618 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.crimson.ai.lite], userId:[0], reason:[package is added.].
+12-11 18:50:33.673  1618  1618 I AiAiEcho: AppFetcherImpl onPackageChanged com.crimson.ai.lite.
+12-11 18:50:33.679  1618 15362 I AiAiEcho: AppIndexer Package:[com.crimson.ai.lite] UserProfile:[0] Enabled:[true].
+12-11 18:50:33.679  1618 15362 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.crimson.ai.lite], userId:[0], reason:[package is updated.].
+12-11 18:50:33.909   830   860 V WindowManagerShell: Transition requested: android.os.BinderProxy@5d1cadf TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=16 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.crimson.ai.lite/com.crimson.launcher.MainActivity } baseActivity=ComponentInfo{com.crimson.ai.lite/com.crimson.launcher.MainActivity} topActivity=ComponentInfo{com.crimson.ai.lite/com.crimson.launcher.MainActivity} origActivity=null realActivity=ComponentInfo{com.crimson.ai.lite/com.crimson.launcher.MainActivity} numActivities=1 lastActiveTime=1835632 supportsMultiWindow=false resizeMode=0 isResizeable=false minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@d9d832c} topActivityType=2 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{a1071f5 com.crimson.launcher.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-11 18:50:33.910   517   536 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.crimson.ai.lite/com.crimson.launcher.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-11 18:50:33.921   517   546 I ActivityManager: Start proc 15375:com.crimson.ai.lite/u0a193 for top-activity {com.crimson.ai.lite/com.crimson.launcher.MainActivity}
+12-11 18:50:34.186 15375 15375 D nativeloader: Configuring clns-6 for other apk /data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/base.apk. target_sdk_version=35, uses_libraries=, library_path=/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/lib/x86_64:/data/app/~~aJ6_nMaVYPTYH6k3kXtx3w==/com.crimson.ai.lite-oAUDqaGiLUHkZhkCxqLUrw==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.crimson.ai.lite
+12-11 18:50:34.193 15375 15375 V GraphicsEnvironment: ANGLE GameManagerService for com.crimson.ai.lite: false
+12-11 18:50:34.194 15375 15375 V GraphicsEnvironment: com.crimson.ai.lite is not listed in per-application setting
+12-11 18:50:34.202  5341 15401 I ProximityAuth: [RecentAppsMediator] Package added: (user=UserHandle{0}) com.crimson.ai.lite
+12-11 18:50:34.202  5341 15402 I FontLog : Package com.crimson.ai.lite has no metadata [CONTEXT service_id=132 ]
+12-11 18:50:34.293  5447 15407 I BlockstoreStorage: Clearing Blockstore Data for package com.crimson.ai.lite [CONTEXT service_id=258 ]
+12-11 18:50:34.342   517  2490 D CoreBackPreview: Window{5052f9 u0 com.crimson.ai.lite/com.crimson.launcher.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@2c8c878, mPriority=0, mIsAnimationCallback=false}
+12-11 18:50:35.273   517   535 I ActivityTaskManager: Displayed com.crimson.ai.lite/com.crimson.launcher.MainActivity for user 0: +1s346ms
+12-11 18:50:35.275   517   535 V WindowManager: Sent Transition #111 createdAt=12-11 18:50:33.906 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=16 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.crimson.ai.lite/com.crimson.launcher.MainActivity } baseActivity=ComponentInfo{com.crimson.ai.lite/com.crimson.launcher.MainActivity} topActivity=ComponentInfo{com.crimson.ai.lite/com.crimson.launcher.MainActivity} origActivity=null realActivity=ComponentInfo{com.crimson.ai.lite/com.crimson.launcher.MainActivity} numActivities=1 lastActiveTime=1835632 supportsMultiWindow=false resizeMode=0 isResizeable=false minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{f84ed13 Task{f05a91b #16 type=home A=10193:com.crimson.ai.lite}}} topActivityType=2 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{b86eb50 com.crimson.launcher.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-11 18:50:35.275   517   535 V WindowManager:     info={id=111 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{f84ed13 Task{f05a91b #16 type=home A=10193:com.crimson.ai.lite}}} m=OPEN f=NONE leash=Surface(name=Task=16)/@0xe5664e4 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0},{WCT{RemoteToken{ec85d4c Task{458facf #15 type=home A=10192:com.crimson.ai}}} m=TO_BACK f=NONE leash=Surface(name=Task=15)/@0x93a40d9 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0}]}
+12-11 18:50:35.286   517   745 D ConnectivityService: requestNetwork for uid/pid:10193/15375 activeRequest: null callbackRequest: 181 [NetworkRequest [ REQUEST id=182, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10193 RequestorUid: 10193 RequestorPkg: com.crimson.ai.lite UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-11 18:50:35.291   517   751 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=182, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10193 RequestorUid: 10193 RequestorPkg: com.crimson.ai.lite UnderlyingNetworks: Null] ]
+12-11 18:50:35.291   517   751 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=182, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10193 RequestorUid: 10193 RequestorPkg: com.crimson.ai.lite UnderlyingNetworks: Null] ]
+12-11 18:50:35.291   517   751 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=182, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10193 RequestorUid: 10193 RequestorPkg: com.crimson.ai.lite UnderlyingNetworks: Null] ]
+12-11 18:50:35.291   517   751 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=182, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10193 RequestorUid: 10193 RequestorPkg: com.crimson.ai.lite UnderlyingNetworks: Null] ]
+12-11 18:50:35.427   517   745 I ImeTracker: com.crimson.ai.lite:544ecbbf: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-11 18:50:35.427   517   745 I ImeTracker: com.crimson.ai.lite:544ecbbf: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-11 18:50:35.436  1537  1537 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.crimson.ai.lite fieldId=0 fieldName=null extras=null}, false)
+12-11 18:50:39.446 15375 15458 D ProfileInstaller: Installing profile for com.crimson.ai.lite
+12-11 18:50:39.959 15459 15459 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:50:39.961 15459 15459 I AndroidRuntime: Using default boot image
+12-11 18:50:39.961 15459 15459 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:50:40.019 15459 15459 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:50:41.084 15459 15459 D AndroidRuntime: Shutting down VM
+12-11 18:50:42.192 15480 15480 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:50:42.195 15480 15480 I AndroidRuntime: Using default boot image
+12-11 18:50:42.195 15480 15480 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:50:42.254 15480 15480 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:50:43.298 15480 15480 D AndroidRuntime: Shutting down VM
+12-11 18:50:49.245 15502 15502 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:50:49.248 15502 15502 I AndroidRuntime: Using default boot image
+12-11 18:50:49.248 15502 15502 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:50:49.307 15502 15502 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:50:50.423 15502 15502 D AndroidRuntime: Shutting down VM
+12-11 18:50:51.483   517   536 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.crimson.ai.lite/com.crimson.launcher.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+12-11 18:50:51.484   830   860 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{com.crimson.ai.lite/com.crimson.launcher.MainActivity}
+12-11 18:50:51.490 15375 15375 I ImeTracker: com.crimson.ai.lite:fb7c9eb7: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-11 18:50:51.490 15375 15375 I ImeTracker: com.crimson.ai.lite:fb7c9eb7: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-11 18:50:56.850 15534 15534 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:50:56.852 15534 15534 I AndroidRuntime: Using default boot image
+12-11 18:50:56.852 15534 15534 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:50:56.911 15534 15534 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:50:57.985 15534 15534 D AndroidRuntime: Shutting down VM
+12-11 18:50:58.858 15551 15551 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 18:50:58.860 15551 15551 I AndroidRuntime: Using default boot image
+12-11 18:50:58.860 15551 15551 I AndroidRuntime: Leaving lock profiling enabled
+12-11 18:50:58.919 15551 15551 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 18:51:00.001 15551 15551 D AndroidRuntime: Shutting down VM
+12-11 18:51:01.082   517   536 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.crimson.ai.lite/com.crimson.launcher.MainActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+12-11 18:51:01.082   830   860 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{com.crimson.ai.lite/com.crimson.launcher.MainActivity}
+12-11 18:51:01.087 15375 15375 I ImeTracker: com.crimson.ai.lite:495fe73d: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-11 18:51:01.088 15375 15375 I ImeTracker: com.crimson.ai.lite:495fe73d: onCancelled at PHASE_CLIENT_APPLY_ANIMATION

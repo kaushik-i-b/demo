@@ -1,2 +1,6 @@
-V2 Signer: certificate DN: C=US, O=Android, CN=Android Debug
-V2 Signer: certificate SHA-256 digest: 3c6c1da0a484a380874662be3b3842e54b43b6022639e97899b6bef1f16c4e9e
+== Lite
+V2 Signer: certificate DN: CN=Crimson AI, OU=Crimson AI CI, O=Crimson AI, C=IN
+V2 Signer: certificate SHA-256 digest: 8b2709fecb8e0a15df1fcc1a5a503c1e16ec7be802b8ff668bb4d4767b05bd1c
+== Full
+V2 Signer: certificate DN: CN=Crimson AI, OU=Crimson AI CI, O=Crimson AI, C=IN
+V2 Signer: certificate SHA-256 digest: 8b2709fecb8e0a15df1fcc1a5a503c1e16ec7be802b8ff668bb4d4767b05bd1c

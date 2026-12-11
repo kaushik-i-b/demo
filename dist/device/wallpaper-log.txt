@@ -1,0 +1,4 @@
+--------- beginning of main
+12-11 18:43:43.082 12215 12241 I CrimsonWallpaper: set flags=2 -> id=3 homeId=2 lockId=3
+--------- beginning of main
+12-11 18:44:17.934 12215 12239 I CrimsonWallpaper: set flags=1 -> id=4 homeId=4 lockId=3
