@@ -1,3 +1,7 @@
 Performing Streamed Install
 Success
+Error: see logcat for details.
+java.util.concurrent.TimeoutException
 Success
+media id: 1000000019
+Starting: Intent { act=android.intent.action.SEND typ=image/jpeg flg=0x1 cmp=com.crimson.launcher.dev/com.crimson.launcher.photos.SharePhotoActivity (has extras) }
