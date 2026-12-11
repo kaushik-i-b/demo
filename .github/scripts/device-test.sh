@@ -40,6 +40,18 @@ PY
   sleep 2
 }
 
+tap_edit() {  # focus the n-th (default first) text input field
+  dump
+  python3 - "${1:-0}" <<'PY'
+import re,sys,subprocess,xml.etree.ElementTree as E
+k=int(sys.argv[1]); hits=[n for n in E.parse('/tmp/ui.xml').getroot().iter('node') if 'EditText' in (n.get('class') or '')]
+if len(hits)>k:
+  x1,y1,x2,y2=map(int,re.findall(r'\d+',hits[k].get('bounds'))); subprocess.run(['adb','shell','input','tap',str((x1+x2)//2),str((y1+y2)//2)]); print('EDIT HIT')
+else: print('EDIT MISS', len(hits))
+PY
+  sleep 1
+}
+
 tap_exact() {  # tap the first node whose text is exactly $1 (case-sensitive)
   dump
   python3 - "$1" <<'PY'
@@ -102,7 +114,7 @@ tap_text "a–z list"; sleep 2; tap_text "□ category folders"; sleep 2; check 
 tap_text "category folders"; sleep 2; tap_text "□ one-handed"; sleep 2; check "ONE-HANDED LAYOUT" "ALL · ONE-HANDED"; shot 03e-drawer-onehanded
 tap_text "one-handed"; sleep 2; tap_text "□ smart categories"; sleep 2
 tap_exact "EDIT"; sleep 2; check "CATEGORY EDIT MODE" "+ NEW CATEGORY"
-tap_text "+ new category"; sleep 2; tap_text "name (e.g."; adb shell input text "daily"; sleep 1; tap_exact "CREATE"; sleep 2
+tap_text "+ new category"; sleep 2; tap_edit 1; adb shell input text "daily"; sleep 1; tap_exact "CREATE"; sleep 2
 check "CUSTOM CATEGORY CREATED" "DAILY"; shot 03f-drawer-edit
 tap_exact "DONE"; sleep 1
 tap_text "search apps"; adb shell input text "chrom"; sleep 2
@@ -179,7 +191,7 @@ check "THEME STUDIO OPENS" "BUILT-IN THEMES"
 check "10 BUILT-IN THEMES (PERSONAL PHOTO LISTED)" "PERSONAL PHOTO"; shot 14a-theme-studio
 tap_text "minimal white"; sleep 2; check "LIVE PREVIEW BEFORE APPLY" "PREVIEW · NOT APPLIED"; shot 14b-preview-white
 tap_exact "APPLY"; sleep 2
-tap_text "theme name"; adb shell input text "test%slook"; sleep 1; tap_exact "SAVE THEME"; sleep 2
+tap_edit 0; adb shell input text "test%slook"; sleep 1; tap_exact "SAVE THEME"; sleep 2
 check "CUSTOM THEME SAVED" "TEST LOOK"
 adb shell input keyevent KEYCODE_HOME; sleep 3; shot 14c-home-white
 L=$(lum "$OUT/14c-home-white.png" 0.05 0.3 0.95 0.6); echo "METRIC HOME LUMINANCE (MINIMAL WHITE): $L" >> "$R"
@@ -201,7 +213,7 @@ MID=$(adb shell content query --uri content://media/external/images/media --proj
 echo "media id: $MID" >> "$OUT/install.txt"
 if [ -n "$MID" ]; then
   adb shell am start -a android.intent.action.SEND -t image/jpeg --eu android.intent.extra.STREAM content://media/external/images/media/$MID --grant-read-uri-permission -n $PKG/com.crimson.launcher.photos.SharePhotoActivity >> "$OUT/install.txt" 2>&1
-  sleep 8; adb shell input keyevent KEYCODE_HOME; sleep 3; shot 15a-photo-home
+  sleep 8; adb logcat -d -s CrimsonPhoto >> "$OUT/install.txt"; adb shell input keyevent KEYCODE_HOME; sleep 3; shot 15a-photo-home
   python3 - "$OUT/15a-photo-home.png" >> "$R" <<'PY'
 import sys
 from PIL import Image
@@ -288,6 +300,49 @@ adb shell cmd notification allow_listener $PKG/com.crimson.launcher.notification
 adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell am start -n $ACT -a com.crimson.launcher.action.OPEN_PANEL --es panel CONTROL > /dev/null 2>&1; sleep 3
 check "QS TILE INTENT OPENS CONTROL CENTRE" "Crimson Control Centre"
+adb shell input keyevent KEYCODE_HOME; sleep 2
+# --- v2.1 Phase 4: Lock Screen Studio, Crimson Charge, Edge ---
+panel() { adb shell am start -n $ACT -a com.crimson.launcher.action.OPEN_PANEL --es panel "$1" > /dev/null 2>&1; sleep 3; }
+panel LOCK_STUDIO; check "LOCK SCREEN STUDIO OPENS" "LOCK SCREEN STUDIO"; check "8 CLOCK STYLES" "8 STYLES"; shot 17a-lock-studio
+for st in matrix reactor analog vertical elegant; do tap_exact "$(echo $st | tr a-z A-Z)"; sleep 1; done; shot 17b-lock-elegant
+check "LOCK PREVIEW RENDERS CHOSEN CLOCK" "Clock ELEGANT"
+check "NATIVE VS PREVIEW LABELLED" "NATIVE · ANDROID LOCK SCREEN"
+check "COMPANION IS EXPERIMENTAL + OFF BY DEFAULT" "ENABLE COMPANION CLOCK"
+panel CHARGE; check "CRIMSON CHARGE OPENS" "Crimson Charge"; shot 17c-charge
+dump; if grep -q "FULL IN\|NO ESTIMATE\|ON BATTERY\|CHARGING\|FULLY CHARGED" /tmp/ui.xml; then echo "CHARGE STATUS FROM ANDROID: PASS" >> "$R"; else echo "CHARGE STATUS FROM ANDROID: FAIL" >> "$R"; fi
+if adb shell dumpsys power | grep -i "wake lock" -A40 | grep -q "$PKG"; then echo "NO WAKE LOCK HELD ON CHARGE SCREEN: FAIL" >> "$R"; else echo "NO WAKE LOCK HELD ON CHARGE SCREEN: PASS" >> "$R"; fi
+if adb shell dumpsys dreams 2>/dev/null | grep -q "CrimsonChargeDream" || adb shell cmd package query-services -a android.service.dreams.DreamService 2>/dev/null | grep -q "CrimsonChargeDream"; then echo "CHARGE SCREEN SAVER REGISTERED: PASS" >> "$R"; else echo "CHARGE SCREEN SAVER REGISTERED: CHECK" >> "$R"; fi
+adb shell input keyevent KEYCODE_HOME; sleep 2
+tap_text "open crimson edge"; sleep 2; check "EDGE OPENS FROM HOME HANDLE" "Crimson Edge"; shot 17d-edge
+check "EDGE HAS TOOLS + POWER PROFILES" "BALANCED"
+adb shell input keyevent KEYCODE_BACK; sleep 2
+# --- v2.1 Phase 5: universal search + commands ---
+openfind; adb shell input text "open%scontrol%scentre"; sleep 2; check "COMMAND: OPEN CONTROL CENTRE" "OPEN CONTROL CENTRE"
+openfind; adb shell input text "change%stheme%sto%socean"; sleep 2; check "COMMAND: THEME OCEAN" "THEME: OCEAN"
+tap_text "theme: ocean"; sleep 3; shot 18a-ocean
+openfind; adb shell input text "open%sfinance%sapps"; sleep 2; check "COMMAND: FINANCE APPS" "OPEN FINANCE APPS"
+openfind; adb shell input text "show%swork%snotifications"; sleep 2; check "COMMAND: WORK NOTIFICATIONS" "SHOW WORK NOTIFICATIONS"
+openfind; adb shell input text "increase%sbrightness"; sleep 2; check "COMMAND: BRIGHTNESS" "INCREASE BRIGHTNESS"
+B0=$(adb shell settings get system screen_brightness | tr -d '\r'); tap_text "increase brightness"; sleep 2; B1=$(adb shell settings get system screen_brightness | tr -d '\r')
+if [ "$B1" -gt "$B0" ] 2>/dev/null; then echo "BRIGHTNESS COMMAND CHANGES REAL SETTING ($B0->$B1): PASS" >> "$R"; else echo "BRIGHTNESS COMMAND CHANGES REAL SETTING ($B0->$B1): FAIL" >> "$R"; fi
+openfind; adb shell input text "open%swifi%ssettings"; sleep 2; check "COMMAND: WIFI SETTINGS" "OPEN WI-FI SETTINGS"
+openfind; adb shell input text "talk%sto%schatgpt"; sleep 2; check "COMMAND: TALK TO CHATGPT" "TALK TO CHATGPT"
+openfind; adb shell input text "calculater"; sleep 2; check "SEARCH TYPO TOLERANCE (CALCULATER)" "Calculator"; shot 18b-typo
+openfind; adb shell input text "blutooth"; sleep 2; check "SEARCH TYPO TOLERANCE (BLUTOOTH SETTINGS)" "Bluetooth"
+studio; tap_text "crimson cyberpunk"; sleep 1; tap_exact "APPLY"; sleep 2
+adb shell input keyevent KEYCODE_HOME; sleep 2
+tap_text "cfg"; sleep 2; tap_text "system"; sleep 2; tap_text "performance lab"; sleep 3
+adb shell input swipe $CX $((H*85/100)) $CX $((H*15/100)) 300; sleep 1; adb shell input swipe $CX $((H*85/100)) $CX $((H*15/100)) 300; sleep 1
+adb shell input swipe $CX $((H*85/100)) $CX $((H*15/100)) 300; sleep 2; dump; shot 18c-lab-v21
+python3 - >> "$R" <<'PY'
+import re, xml.etree.ElementTree as E
+try:
+    t=[(n.get('text') or '') for n in E.parse('/tmp/ui.xml').getroot().iter('node')]
+    for key in ("CONTROL CENTRE OPEN → STATE READ","NOTIFICATION PROCESSING (LAST REBUILD)","PHOTO IMPORT + DOWNSAMPLE (LAST)","STATIC BLUR (LAST, CACHED AFTER)","PHOTO CACHE ON DISK"):
+        if key in t:
+            i=t.index(key); print(f"METRIC {key}: {t[i+1] if i+1 < len(t) else 'n/a'} (emulator)")
+except Exception as e: print("METRIC v21 parse failed", e)
+PY
 adb shell input keyevent KEYCODE_HOME; sleep 2
 # --- Ultra mode ---
 tap_text "cfg"; sleep 2; tap_text "power"; sleep 2; tap_text "ultra"; sleep 3

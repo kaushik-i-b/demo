@@ -63,7 +63,8 @@ class PhotoStore(private val context: Context) {
             File(d, THUMB).outputStream().use { thumb.compress(Bitmap.CompressFormat.JPEG, 88, it) }
             full.recycle(); thumb.recycle()
             id
-        }.getOrNull().also { lastImportMs = SystemClock.elapsedRealtime() - t0 }
+        }.onFailure { android.util.Log.w("CrimsonPhoto", "import failed: ${it.javaClass.simpleName}: ${it.message?.take(120)}") }
+            .getOrNull().also { lastImportMs = SystemClock.elapsedRealtime() - t0; android.util.Log.i("CrimsonPhoto", "import ${if (it != null) "ok" else "failed"} in $lastImportMs ms") }
     }
 
     fun delete(id: String) { dir(id).deleteRecursively(); synchronized(analyses) { analyses.keys.removeAll { it.startsWith(id) } }; cache.evictAll() }
