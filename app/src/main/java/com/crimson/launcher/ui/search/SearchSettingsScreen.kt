@@ -81,15 +81,16 @@ fun SearchSettingsScreen(settings: LauncherSettings, indexStatus: String, docCou
                 CrimsonSwitch("APP SHORTCUTS (INCL. WHATSAPP CHATS)", s.shortcuts, { v -> us { it.copy(shortcuts = v) } })
                 if (!a.shortcutsHost) Note("APP SHORTCUTS NEED CRIMSON TO BE THE DEFAULT HOME APP.")
             }
-            Block("CONTACTS") {
+            if (com.crimson.launcher.launcher.Edition.lite) Block("CRIMSON AI LITE") { Note("CONTACT, GALLERY AND CALENDAR SEARCH NEED PERMISSIONS THAT LITE LEAVES OUT ON PURPOSE. INSTALL CRIMSON AI FULL FOR THEM.") }
+            if (!com.crimson.launcher.launcher.Edition.lite) Block("CONTACTS") {
                 CrimsonSwitch("SEARCH CONTACTS", s.contacts && SearchPermissions.contacts(ctx), { v -> if (v && !SearchPermissions.contacts(ctx)) contactsPerm.launch(Manifest.permission.READ_CONTACTS) else us { it.copy(contacts = v) } })
                 Note("NAMES AND NUMBERS ARE QUERIED LIVE FROM ANDROID; NOTHING IS COPIED. WHATSAPP ACTIONS OPEN A CHAT BY PHONE NUMBER — CRIMSON CANNOT READ WHATSAPP MESSAGES.")
             }
-            Block("PHOTOS & VIDEOS") {
+            if (!com.crimson.launcher.launcher.Edition.lite) Block("PHOTOS & VIDEOS") {
                 CrimsonSwitch("SEARCH GALLERY", s.media && SearchPermissions.media(ctx), { v -> if (v && !SearchPermissions.media(ctx)) mediaPerm.launch(SearchPermissions.mediaPermissions()) else us { it.copy(media = v) } })
                 Note("MATCHES FILE NAMES, ALBUMS AND FOLDERS (E.G. \"GOA\"). FACE RECOGNITION AND PHOTO CONTENT SEARCH ARE NOT AVAILABLE IN THIS BUILD.")
             }
-            Block("CALENDAR") {
+            if (!com.crimson.launcher.launcher.Edition.lite) Block("CALENDAR") {
                 CrimsonSwitch("SEARCH EVENTS", s.calendar && SearchPermissions.calendar(ctx), { v -> if (v && !SearchPermissions.calendar(ctx)) calendarPerm.launch(Manifest.permission.READ_CALENDAR) else us { it.copy(calendar = v) } })
             }
             Block("DOCUMENTS") {

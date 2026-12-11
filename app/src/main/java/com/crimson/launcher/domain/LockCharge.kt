@@ -25,7 +25,10 @@ data class LockSettings(
     val showNotificationCount: Boolean = true,
     /** Experimental companion clock shown over the keyguard only when the user opens it. Off by default. */
     val companion: Boolean = false,
+    val companionBackground: CompanionBackground = CompanionBackground.LOCK_PHOTO,
 )
+
+@Serializable enum class CompanionBackground(val title: String) { LOCK_PHOTO("LOCK PHOTO"), HOME_PHOTO("HOME PHOTO"), PLAIN("PLAIN BLACK") }
 
 @Serializable
 data class ChargeSettings(

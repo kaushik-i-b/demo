@@ -115,24 +115,42 @@ class PhotoStore(private val context: Context) {
         a
     }
 
-    /** Sets the Android home and/or lock wallpaper (official WallpaperManager API) from a cached copy. */
-    suspend fun applySystemWallpaper(id: String, t: PhotoTransform, home: Boolean, lock: Boolean): Boolean = withContext(Dispatchers.IO) {
-        runCatching {
+    /**
+     * Sets the Android home and/or lock wallpaper with the official WallpaperManager API from a cropped
+     * copy (the original photo is never touched), then reads back the wallpaper ids Android reports so
+     * the result shown to the user is what the system actually did.
+     */
+    suspend fun applySystemWallpaper(id: String, t: PhotoTransform, home: Boolean, lock: Boolean): WallpaperResult = withContext(Dispatchers.IO) {
+        try {
             val wm = WallpaperManager.getInstance(context)
+            if (!wm.isWallpaperSupported) return@withContext WallpaperResult(false, "THIS DEVICE DOES NOT SUPPORT APP-SET WALLPAPERS")
+            if (!wm.isSetWallpaperAllowed) return@withContext WallpaperResult(false, "WALLPAPER CHANGES ARE BLOCKED BY A DEVICE POLICY")
             val dm = context.resources.displayMetrics
             val (sw, sh) = min(dm.widthPixels, dm.heightPixels) to max(dm.widthPixels, dm.heightPixels)
-            val full = BitmapFactory.decodeFile(File(dir(id), FULL).path) ?: return@runCatching false
+            val full = BitmapFactory.decodeFile(File(dir(id), FULL).path) ?: return@withContext WallpaperResult(false, "PHOTO NOT FOUND IN CRIMSON'S CACHE")
             val crop = cropFor(full, t, sw.toFloat() / sh)
             val sized = Bitmap.createScaledBitmap(crop, sw, sh, true)
             var flags = 0
             if (home) flags = flags or WallpaperManager.FLAG_SYSTEM
             if (lock) flags = flags or WallpaperManager.FLAG_LOCK
-            wm.setBitmap(sized, null, true, flags)
+            val newId = wm.setBitmap(sized, null, true, flags)
             if (sized !== crop) sized.recycle()
             if (crop !== full) crop.recycle()
             full.recycle()
-            true
-        }.getOrDefault(false)
+            val lockId = runCatching { wm.getWallpaperId(WallpaperManager.FLAG_LOCK) }.getOrDefault(-1)
+            val homeId = runCatching { wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM) }.getOrDefault(-1)
+            android.util.Log.i("CrimsonWallpaper", "set flags=$flags -> id=$newId homeId=$homeId lockId=$lockId")
+            when {
+                newId <= 0 -> WallpaperResult(false, "ANDROID DID NOT ACCEPT THE WALLPAPER (ID $newId)")
+                lock && lockId != newId -> WallpaperResult(false, "ANDROID SET THE IMAGE BUT REPORTS A DIFFERENT LOCK WALLPAPER (ID $lockId). YOUR SYSTEM MAY MANAGE THE LOCK SCREEN ITSELF — USE 'WALLPAPER & STYLE' BELOW.", newId, homeId, lockId)
+                home && homeId != newId -> WallpaperResult(false, "ANDROID REPORTS A DIFFERENT HOME WALLPAPER (ID $homeId)", newId, homeId, lockId)
+                else -> WallpaperResult(true, (if (home && lock) "HOME + LOCK" else if (lock) "LOCK SCREEN" else "HOME SCREEN") + " WALLPAPER SET · ANDROID ID $newId", newId, homeId, lockId)
+            }
+        } catch (e: SecurityException) {
+            WallpaperResult(false, "ANDROID DENIED THE WALLPAPER PERMISSION")
+        } catch (e: Exception) {
+            WallpaperResult(false, "WALLPAPER FAILED: ${e.javaClass.simpleName.uppercase()}")
+        }
     }
 
     fun trim(level: Int) {
@@ -176,6 +194,8 @@ class PhotoStore(private val context: Context) {
         }
     }
 }
+
+data class WallpaperResult(val ok: Boolean, val message: String, val id: Int = -1, val homeId: Int = -1, val lockId: Int = -1)
 
 /** Three-pass box blur (≈ gaussian) on a software bitmap. Used once per photo/level, never per frame. */
 object Blur {

@@ -327,25 +327,29 @@ private fun MediaCard(m: MediaInfo, a: MediaActions) {
 
 @Composable
 private fun CcSettingsSheet(cc: ControlCentreSettings, update: ((ControlCentreSettings) -> ControlCentreSettings) -> Unit, dismiss: () -> Unit) {
-    val c = LocalCrimson.current
     BottomSheetFrame(dismiss) {
-        Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
-            SectionLabel("CONTROL CENTRE LAYOUT")
-            Spacer(Modifier.height(8.dp))
-            CText("COLUMNS", size = 12.sp, color = c.textDim); ChoiceRow(listOf(3, 4, 5), cc.columns, { "$it" }, { v -> update { it.copy(columns = v) } })
-            Spacer(Modifier.height(8.dp))
-            CText("TILE SHAPE", size = 12.sp, color = c.textDim); ChoiceRow(TileShape.entries, cc.shape, { it.title }, { v -> update { it.copy(shape = v) } })
-            Spacer(Modifier.height(8.dp))
-            CText("TILE SIZE", size = 12.sp, color = c.textDim); ChoiceRow(TileSize.entries, cc.size, { it.title }, { v -> update { it.copy(size = v) } })
-            Spacer(Modifier.height(8.dp))
-            CText("BACKGROUND", size = 12.sp, color = c.textDim); ChoiceRow(CcBackground.entries, cc.background, { it.title }, { v -> update { it.copy(background = v) } })
-            CText("FROSTED AND PHOTO USE YOUR HOME PHOTO'S CACHED, PRE-BLURRED COPY — NO LIVE BLUR.", size = 9.sp, color = c.textDim, maxLines = 2)
-            CrimsonSwitch("CLOCK & DATE", cc.showClock, { v -> update { it.copy(showClock = v) } })
-            CrimsonSwitch("BATTERY %", cc.showBattery, { v -> update { it.copy(showBattery = v) } })
-            CrimsonSwitch("BRIGHTNESS & VOLUME", cc.showSliders, { v -> update { it.copy(showSliders = v) } })
-            CrimsonSwitch("MEDIA", cc.showMedia, { v -> update { it.copy(showMedia = v) } })
-            CrimsonSwitch("NOTIFICATIONS", cc.showNotifications, { v -> update { it.copy(showNotifications = v) } })
-            CrimsonSwitch("ONE-HANDED (CONTENT AT THE BOTTOM)", cc.oneHanded, { v -> update { it.copy(oneHanded = v) } })
-        }
+        Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) { CcLayoutControls(cc, update) }
     }
+}
+
+/** Control Centre layout controls, shared by the in-panel sheet and Customise › Control Centre. */
+@Composable
+fun CcLayoutControls(cc: ControlCentreSettings, update: ((ControlCentreSettings) -> ControlCentreSettings) -> Unit) {
+    val c = LocalCrimson.current
+    SectionLabel("CONTROL CENTRE LAYOUT")
+    Spacer(Modifier.height(8.dp))
+    CText("COLUMNS", size = 12.sp, color = c.textDim); ChoiceRow(listOf(3, 4, 5), cc.columns, { "$it" }, { v -> update { it.copy(columns = v) } })
+    Spacer(Modifier.height(8.dp))
+    CText("TILE SHAPE", size = 12.sp, color = c.textDim); ChoiceRow(TileShape.entries, cc.shape, { it.title }, { v -> update { it.copy(shape = v) } })
+    Spacer(Modifier.height(8.dp))
+    CText("TILE SIZE", size = 12.sp, color = c.textDim); ChoiceRow(TileSize.entries, cc.size, { it.title }, { v -> update { it.copy(size = v) } })
+    Spacer(Modifier.height(8.dp))
+    CText("BACKGROUND", size = 12.sp, color = c.textDim); ChoiceRow(CcBackground.entries, cc.background, { it.title }, { v -> update { it.copy(background = v) } })
+    CText("FROSTED AND PHOTO USE YOUR HOME PHOTO'S CACHED, PRE-BLURRED COPY — NO LIVE BLUR.", size = 9.sp, color = c.textDim, maxLines = 2)
+    CrimsonSwitch("CLOCK & DATE", cc.showClock, { v -> update { it.copy(showClock = v) } })
+    CrimsonSwitch("BATTERY %", cc.showBattery, { v -> update { it.copy(showBattery = v) } })
+    CrimsonSwitch("BRIGHTNESS & VOLUME", cc.showSliders, { v -> update { it.copy(showSliders = v) } })
+    CrimsonSwitch("MEDIA", cc.showMedia, { v -> update { it.copy(showMedia = v) } })
+    CrimsonSwitch("NOTIFICATIONS", cc.showNotifications, { v -> update { it.copy(showNotifications = v) } })
+    CrimsonSwitch("ONE-HANDED (CONTENT AT THE BOTTOM)", cc.oneHanded, { v -> update { it.copy(oneHanded = v) } })
 }

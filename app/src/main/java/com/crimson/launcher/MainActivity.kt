@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_PANEL = "com.crimson.launcher.action.OPEN_PANEL"
         const val EXTRA_PANEL = "panel"
-        val OPENABLE = setOf("CONTROL", "NOTIFICATIONS", "EDGE", "LOCK_STUDIO", "CHARGE")
+        val OPENABLE = setOf("CONTROL", "NOTIFICATIONS", "EDGE", "LOCK_STUDIO", "CHARGE", "CUSTOMIZE", "DRAWER")
     }
 
     private val vm: LauncherViewModel by viewModels()
@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         highRefreshModeId = findHighRefreshMode()
-        val host = HostCallbacks(onAnimatingChanged = ::setHighRefresh, onWallpaperMode = ::setShowWallpaper)
+        val host = HostCallbacks(onAnimatingChanged = ::setHighRefresh, onWallpaperMode = ::setShowWallpaper, onWindowColor = ::setWindowColor)
         setContent { LauncherRoot(vm, host, Modules.panels(this, vm)) }
         PerfStats.markFirstFrame(window.decorView, cold = savedInstanceState == null, startUptime = startMark)
         handleIntent(intent)
@@ -86,10 +86,21 @@ class MainActivity : ComponentActivity() {
         Modules.onActivityResult(this, vm, requestCode, resultCode, data)
     }
 
+    private var windowColor = 0xFF050505.toInt()
+    private var showingWallpaper = false
+
     private fun setShowWallpaper(show: Boolean) {
+        showingWallpaper = show
         if (show) window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (show) Color.TRANSPARENT else 0xFF050505.toInt()))
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (show) Color.TRANSPARENT else windowColor))
+    }
+
+    /** Window background follows the theme, so light themes never flash a dark window (IME, transitions). */
+    private fun setWindowColor(argb: Int) {
+        if (argb == windowColor) return
+        windowColor = argb
+        if (!showingWallpaper) window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(argb))
     }
 
     @Suppress("DEPRECATION")

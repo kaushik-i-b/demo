@@ -91,7 +91,7 @@ fun EdgeScreen(s: LauncherSettings, apps: List<AppEntry>, contacts: List<EdgeCon
                     CText(app.label, size = 9.sp, color = c.textDim, maxLines = 1)
                 }
             }
-            if (s.edge.showContacts) {
+            if (s.edge.showContacts && !com.crimson.launcher.launcher.Edition.lite) {
                 Spacer(Modifier.height(6.dp)); SectionLabel("PEOPLE")
                 if (a.allowContacts != null) CText("ALLOW CONTACTS", Modifier.clickable(role = Role.Button, onClick = a.allowContacts).padding(6.dp), size = 10.sp, color = c.accent)
                 contacts.take(5).forEach { p ->

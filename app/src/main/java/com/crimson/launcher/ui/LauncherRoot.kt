@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -95,12 +96,13 @@ import com.crimson.launcher.ui.theme.LocalCrimson
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
-enum class Panel { HOME, DRAWER, COMMAND, DASHBOARD, FAVOURITES, SETTINGS, WIDGETS, LAB, THEME, SEARCH_SETTINGS, BACKUP, GLYPH, PROFILES, CONTROL, NOTIFICATIONS, EDGE, LOCK_STUDIO, CHARGE }
+enum class Panel { HOME, DRAWER, COMMAND, DASHBOARD, FAVOURITES, SETTINGS, WIDGETS, LAB, THEME, SEARCH_SETTINGS, BACKUP, GLYPH, PROFILES, CONTROL, NOTIFICATIONS, EDGE, LOCK_STUDIO, CHARGE, CUSTOMIZE }
 
 /** Callbacks into the Activity (things Compose can't do itself). */
 class HostCallbacks(
     val onAnimatingChanged: (Boolean) -> Unit,
     val onWallpaperMode: (Boolean) -> Unit,
+    val onWindowColor: (Int) -> Unit = {},
 )
 
 @Composable
@@ -282,6 +284,8 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
     ) {
     CrimsonTheme(settings, decorative = power.decorative && !ultra) {
         val c = LocalCrimson.current
+        val windowArgb = c.background.copy(alpha = 1f).toArgb()
+        LaunchedEffect(windowArgb) { host.onWindowColor(windowArgb) }
         CompositionLocalProvider(LocalIconCache provides vm.iconCache, LocalIconLook provides iconLook) {
             val showWallpaper = settings.wallpaper == WallpaperMode.SYSTEM
             val showPhoto = !ultra && settings.wallpaper == WallpaperMode.PHOTO && homePhoto != null
@@ -474,13 +478,66 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                     )
                     if (notifPrefs) com.crimson.launcher.ui.control.NotificationPrefsSheet(settings.notifications, { t -> vm.updateSettings { it.copy(notifications = t(it.notifications)) } }) { notifPrefs = false }
                 }
+                AnimatedVisibility(panel == Panel.CUSTOMIZE, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) {
+                    val wpResult by vm.wallpaperResult.collectAsStateWithLifecycle()
+                    val ccStates by vm.controlStates.collectAsStateWithLifecycle()
+                    LaunchedEffect(Unit) { vm.refreshControls() }
+                    fun sub(name: String) { parentPanel = Panel.CUSTOMIZE; panel = Panel.valueOf(name) }
+                    com.crimson.launcher.ui.customize.CustomizeScreen(
+                        settings, allApps, isDefaultHome, wpResult,
+                        homePreview = { draft ->
+                            CrimsonTheme(draft, global = false) {
+                                CompositionLocalProvider(LocalIconLook provides iconLook.copy(settings = draft.icons)) {
+                                    com.crimson.launcher.ui.customize.ScaledScreen(description = "Home preview") {
+                                        val cc = LocalCrimson.current
+                                        Box(Modifier.fillMaxSize().background(cc.background)) {
+                                            val hp = draft.photos.homePhoto
+                                            if (draft.wallpaper == WallpaperMode.PHOTO && hp != null) com.crimson.launcher.photos.PhotoBackground(hp, draft.photos.homeTransform, draft.photos.dim, 0, photoAnalysis, !draft.look.dark)
+                                            HomeScreen(
+                                                settings = draft, appsByKey = allByKey, now = now, battery = battery, network = network,
+                                                memory = memory, storage = storage, powerSave = powerSave, isDefaultHome = true,
+                                                clock = clock, hudAnimate = false, powerLabel = power.mode.title,
+                                                actions = HomeActions({}, {}, {}, {}, {}, {}, null, {}, {}, {}, {}, { null }),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        controlPreview = { draft ->
+                            CrimsonTheme(draft, global = false) {
+                                com.crimson.launcher.ui.customize.ScaledScreen(description = "Control Centre preview") {
+                                    com.crimson.launcher.ui.control.ControlCentreScreen(
+                                        draft, ccStates, now, battery?.percent, battery?.charging == true, media, false,
+                                        com.crimson.launcher.ui.control.ControlCentreActions({}, {}, {}, {}, {}, {}, {}, com.crimson.launcher.ui.control.MediaActions({}, {}, {}, {}, {}), {}),
+                                    ) { }
+                                }
+                            }
+                        },
+                        a = com.crimson.launcher.ui.customize.CustomizeActions(
+                            update = vm::updateSettings,
+                            openPanel = ::sub,
+                            setDefaultHome = { SystemActions.homeSettings(context) },
+                            applyWallpaper = { id, t, home, lock -> vm.applyWallpaper(id, t, home, lock) },
+                            openThemePhotos = { sub("THEME") },
+                            toast = vm::toast,
+                            close = { if (parentPanel != null) { panel = parentPanel!!; parentPanel = null } else goHome() },
+                        ),
+                    )
+                }
                 AnimatedVisibility(panel == Panel.LOCK_STUDIO, enter = enter(SwipeDirection.UP), exit = exit(SwipeDirection.UP)) {
+                    val wpResult by vm.wallpaperResult.collectAsStateWithLifecycle()
                     com.crimson.launcher.ui.lock.LockStudioScreen(
-                        settings, now, battery?.percent, battery?.charging == true, counts.values.sum(), media?.title,
+                        settings, now, battery?.percent, battery?.charging == true, counts.values.sum(), media?.title, wpResult,
                         com.crimson.launcher.ui.lock.LockStudioActions(
                             update = { t -> vm.updateSettings { it.copy(lock = t(it.lock)) } },
-                            setLockWallpaper = { id -> vm.setLockWallpaper(id) },
-                            openCompanion = { runCatching { context.startActivity(android.content.Intent(context, com.crimson.launcher.lock.CompanionClockActivity::class.java)) } },
+                            applyWallpaper = { id, t, home, lock -> vm.applyWallpaper(id, t, home, lock) },
+                            openCompanion = {
+                                vm.updateSettings { it.copy(lock = it.lock.copy(companion = true)) }
+                                runCatching { context.startActivity(android.content.Intent(context, com.crimson.launcher.lock.CompanionClockActivity::class.java).putExtra("preview", true)) }
+                            },
+                            addTile = if (android.os.Build.VERSION.SDK_INT >= 33) ({ com.crimson.launcher.power.TileRequests.requestCompanionTile(context) { msg -> vm.toast(msg) } }) else null,
+                            openSystem = { i -> if (!SystemActions.open(context, i)) vm.toast("THAT SYSTEM SCREEN IS NOT AVAILABLE") },
                             close = { if (parentPanel != null) { panel = parentPanel!!; parentPanel = null } else goHome() },
                         ),
                     )
@@ -505,7 +562,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                     com.crimson.launcher.ui.edge.EdgeScreen(settings, edgeApps, contacts, torchOn, com.crimson.launcher.ui.edge.EdgeActions(
                         launch = { launch(it) },
                         call = { p -> SystemActions.open(context, android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + p.number))) },
-                        allowContacts = if (hasContacts) null else ({ parentPanel = null; panel = Panel.SEARCH_SETTINGS }),
+                        allowContacts = if (hasContacts || com.crimson.launcher.launcher.Edition.lite) null else ({ parentPanel = null; panel = Panel.SEARCH_SETTINGS }),
                         torch = { vm.toggleTorch() },
                         calculator = { if (!SystemActions.calculator(context)) vm.toast("NO CALCULATOR FOUND") },
                         camera = { if (!SystemActions.camera(context)) vm.toast("NO CAMERA APP FOUND") },
@@ -558,11 +615,12 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                             toggleEssential = vm::toggleEssential,
                             resetEssentials = { vm.resetEssentials() },
                             openBatterySaver = { SystemActions.batterySaverSettings(context) },
-                            openNotificationAccess = { SystemActions.notificationAccessSettings(context) },
+                            openNotificationAccess = { if (com.crimson.launcher.launcher.Edition.lite) vm.toast("NOTIFICATION FEATURES ARE PART OF CRIMSON AI FULL") else SystemActions.notificationAccessSettings(context) },
                             unhide = { k -> vm.setOverride(k) { it.copy(hidden = false) } },
                             openPerformanceLab = { sub(Panel.LAB, extraPanels.lab != null) },
                             openThemeStudio = { sub(Panel.THEME, extraPanels.theme != null) },
                             openPanel = { name -> parentPanel = Panel.SETTINGS; panel = Panel.valueOf(name) },
+                            openCustomize = { parentPanel = Panel.SETTINGS; panel = Panel.CUSTOMIZE },
                             openSearchSettings = { sub(Panel.SEARCH_SETTINGS, extraPanels.searchSettings != null) },
                             openBackup = { sub(Panel.BACKUP, extraPanels.backup != null) },
                             openGlyph = { sub(Panel.GLYPH, extraPanels.glyph != null) },
@@ -576,7 +634,8 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                 if (settings.scanlines && power.decorative && !ultra) Spacer(Modifier.fillMaxSize().scanlines(c.accent, alpha = 0.03f))
 
                 AnimatedVisibility(customizeOpen, enter = fadeIn(), exit = fadeOut()) {
-                    CustomizeSheet(settings, vm::updateSettings, onAllSettings = { customizeOpen = false; panel = Panel.SETTINGS }, onDismiss = { customizeOpen = false })
+                    CustomizeSheet(settings, vm::updateSettings, onAllSettings = { customizeOpen = false; panel = Panel.SETTINGS }, onDismiss = { customizeOpen = false },
+                        onCustomize = { customizeOpen = false; panel = Panel.CUSTOMIZE })
                 }
                 val folder = folderId?.let { id -> settings.folders.firstOrNull { it.id == id } }
                 if (folder != null && menuApp == null) {

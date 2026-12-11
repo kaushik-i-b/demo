@@ -66,6 +66,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -132,6 +134,7 @@ class DrawerData(
     val privateUnlocked: Boolean,
 )
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun DrawerScreen(
     data: DrawerData,
@@ -142,8 +145,17 @@ fun DrawerScreen(
     onCategory: (String?) -> Unit,
     focusSearch: Boolean,
     a: DrawerActions,
+    /** Live preview inside the customisation screens: no insets, no keyboard, no input. */
+    preview: Boolean = false,
 ) {
     val c = LocalCrimson.current
+    val d0 = settings.drawer
+    // Drawer-specific look derived from the drawer settings (independent of the home screen).
+    val compact = d0.layout == DrawerLayout.COMPACT
+    val cols = ((d0.columns.takeIf { it > 0 } ?: settings.gridColumns) + if (compact) 2 else 0).coerceIn(3, 8)
+    val showLabels = d0.showLabels && !compact
+    @Suppress("NAME_SHADOWING")
+    val settings = settings.copy(gridColumns = cols, icons = settings.icons.copy(showLabels = showLabels, rowSpacingDp = if (compact) 2 else settings.icons.rowSpacingDp))
     val d = settings.drawer
     val hasWork = data.apps.any { it.isWork }
     var workTab by rememberSaveable { mutableStateOf(false) }
@@ -153,10 +165,12 @@ fun DrawerScreen(
     }
     val sections = remember(profileApps, d) { DrawerModel.sections(profileApps, d, includeEmptyCustom = true) }
     val filtered = remember(profileApps, query, categoryId, d) { filterApps(profileApps, query, categoryId, settings) }
-    val iconSize = (52 * settings.iconScale).dp
-    val bg = when (d.background) {
-        DrawerBackground.AMOLED -> Color.Black
-        DrawerBackground.TRANSLUCENT -> c.background.copy(alpha = d.backgroundAlpha * 0.72f)
+    val iconSize = ((if (compact) 40f else 52f) * settings.iconScale * d.iconScale).dp
+    val photoId = (d.photo ?: settings.photos.homePhoto)?.takeIf { d.background == DrawerBackground.PHOTO && com.crimson.launcher.photos.LocalPhotoUi.current?.store?.exists(it) == true }
+    val bg = when {
+        photoId != null -> Color.Black
+        d.background == DrawerBackground.AMOLED -> Color.Black
+        d.background == DrawerBackground.TRANSLUCENT -> c.background.copy(alpha = d.backgroundAlpha * 0.72f)
         else -> c.background.copy(alpha = d.backgroundAlpha)
     }
     val closeOnPull = remember(d.swipeDownToClose) { pullToClose(d.swipeDownToClose, a.close) }
@@ -166,11 +180,18 @@ fun DrawerScreen(
     var dragPos by remember { mutableStateOf(Offset.Zero) }
 
     PanelSurface(color = bg) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp)) {
-            val oneHanded = d.layout == DrawerLayout.ONE_HANDED
+        if (photoId != null) com.crimson.launcher.photos.PhotoBackground(photoId, settings.photos.homeTransform, d.photoDim,
+            blur = settings.photos.blur, analysis = null, darkText = !settings.look.dark)
+        Column(
+            Modifier.fillMaxSize()
+                .semantics { testTagsAsResourceId = true; contentDescription = "Drawer layout ${d.layout.name}" }
+                .then(if (preview) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing))
+                .padding(horizontal = 14.dp),
+        ) {
+            val oneHanded = d.oneHanded
             if (oneHanded) Spacer(Modifier.height(4.dp))
             Header(data.apps.size, d.layout, editing, { editing = it }, a)
-            if (!oneHanded) SearchBox(query, onQuery, focusSearch || d.autoKeyboard || d.layout == DrawerLayout.SEARCH_FIRST, filtered, a)
+            if (!oneHanded) SearchBox(query, onQuery, !preview && (focusSearch || d.autoKeyboard || d.layout == DrawerLayout.SEARCH_FIRST), filtered, a)
             if (hasWork && d.separateWork) {
                 Spacer(Modifier.height(8.dp))
                 ChoiceRow(listOf(false, true), workTab, { if (it) "WORK" else "PERSONAL" }, { workTab = it })
@@ -191,11 +212,10 @@ fun DrawerScreen(
                     d.layout == DrawerLayout.LIST -> ListLayout(profileApps, settings, closeOnPull, a)
                     d.layout == DrawerLayout.SEARCH_FIRST -> SearchFirstLayout(sections, data, settings, iconSize, a, onCategory)
                     d.layout == DrawerLayout.FOLDERS -> FoldersLayout(sections, data, settings, iconSize, closeOnPull, a)
-                    d.layout == DrawerLayout.ONE_HANDED -> GridLayout(profileApps, data, settings, iconSize, closeOnPull, a, reverse = true)
-                    else -> GridLayout(profileApps, data, settings, iconSize, closeOnPull, a, reverse = false)
+                    else -> GridLayout(profileApps, data, settings, iconSize, closeOnPull, a, reverse = oneHanded, compact = compact)
                 }
             }
-            if (oneHanded) { Spacer(Modifier.height(6.dp)); SearchBox(query, onQuery, focusSearch, filtered, a) }
+            if (oneHanded) { Spacer(Modifier.height(6.dp)); SearchBox(query, onQuery, !preview && focusSearch, filtered, a) }
         }
         // Drag ghost + drop handling.
         dragApp?.let { app ->
@@ -244,7 +264,7 @@ private fun Header(count: Int, layout: DrawerLayout, editing: Boolean, setEditin
     if (picker) BottomSheetFrame({ picker = false }) {
         SectionLabel("DRAWER LAYOUT")
         Spacer(Modifier.height(10.dp))
-        DrawerLayout.entries.forEach { l ->
+        DrawerLayout.visible.forEach { l ->
             Row(Modifier.fillMaxWidth().clickable(role = Role.RadioButton) { a.setLayout(l); picker = false }.padding(vertical = 12.dp)) {
                 CText((if (l == layout) "■ " else "□ ") + l.title, size = 15.sp, color = if (l == layout) c.accent else c.text, family = CrimsonFonts.orbitron, spacing = 1.sp)
             }
@@ -282,12 +302,12 @@ private fun SearchBox(query: String, onQuery: (String) -> Unit, focus: Boolean, 
 // ------------------------------------------------------------------ layouts
 
 private fun LazyGridScope.label(key: String, title: String, trailing: String? = null) {
-    item(key = key, span = { GridItemSpan(maxLineSpan) }) { SectionLabel(title, Modifier.padding(top = 10.dp, bottom = 4.dp), trailing = trailing) }
+    item(key = key, span = { GridItemSpan(maxLineSpan) }) { SectionLabel(title, Modifier.testTag("drawer_section").padding(top = 10.dp, bottom = 4.dp), trailing = trailing) }
 }
 
 private fun LazyGridScope.appItems(apps: List<AppEntry>, prefix: String, settings: LauncherSettings, size: androidx.compose.ui.unit.Dp, a: DrawerActions) {
     items(apps, key = { prefix + it.key }) { app ->
-        AppTile(app, settings.iconStyle, size, { a.launch(app) }, { a.longPress(app) }, pinned = app.key in settings.favorites)
+        AppTile(app, settings.iconStyle, size, { a.launch(app) }, { a.longPress(app) }, Modifier.testTag("drawer_app"), showLabel = settings.icons.showLabels, pinned = app.key in settings.favorites)
     }
 }
 
@@ -316,7 +336,7 @@ private fun PrivateHeader(data: DrawerData, a: DrawerActions) {
 }
 
 @Composable
-private fun GridLayout(apps: List<AppEntry>, data: DrawerData, settings: LauncherSettings, size: androidx.compose.ui.unit.Dp, pull: NestedScrollConnection, a: DrawerActions, reverse: Boolean) {
+private fun GridLayout(apps: List<AppEntry>, data: DrawerData, settings: LauncherSettings, size: androidx.compose.ui.unit.Dp, pull: NestedScrollConnection, a: DrawerActions, reverse: Boolean, compact: Boolean = false) {
     val grid = rememberLazyGridState()
     val ordered = if (reverse) apps.reversed() else apps
     val letterIndex = remember(apps, data, settings.drawer) {
@@ -332,7 +352,7 @@ private fun GridLayout(apps: List<AppEntry>, data: DrawerData, settings: Launche
             contentPadding = PaddingValues(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (!reverse) extras(data, settings, size, a)
-            label("lbl_all", if (reverse) "ALL · ONE-HANDED" else "ALL // A–Z")
+            label("lbl_all", (if (compact) "COMPACT · ${settings.gridColumns} COLUMNS" else "ALL // A–Z") + if (reverse) " · ONE-HANDED" else "")
             appItems(ordered, "a_", settings, size, a)
             privateSection(data, settings, size, a)
         }
@@ -365,6 +385,8 @@ private fun CategoriesLayout(
         if (!editing) extras(data, settings, size, a)
         sections.forEachIndexed { i, sec ->
             item(key = "h_" + sec.id, span = { GridItemSpan(maxLineSpan) }) {
+                // Forget a header's position when it scrolls away, so a drop can never land on a stale target.
+                androidx.compose.runtime.DisposableEffect(sec.id) { onDispose { headerBounds.remove(sec.id) } }
                 CategoryHeader(sec, editing, first = i == 0, last = i == sections.lastIndex, a, { renaming = sec.id },
                     Modifier.onGloballyPositioned { headerBounds[sec.id] = it.boundsInWindow() })
             }
@@ -381,7 +403,7 @@ private fun CategoriesLayout(
                             onDragCancel = { onDrag(null, Offset.Zero) },
                         )
                     } else Modifier
-                Box(dragMod) { AppTile(app, settings.iconStyle, size, { if (!editing) a.launch(app) }, { if (!editing) a.longPress(app) }, pinned = app.key in settings.favorites) }
+                Box(dragMod) { AppTile(app, settings.iconStyle, size, { if (!editing) a.launch(app) }, { if (!editing) a.longPress(app) }, Modifier.testTag("drawer_app"), showLabel = settings.icons.showLabels, pinned = app.key in settings.favorites) }
             }
         }
         if (!editing) privateSection(data, settings, size, a)
@@ -410,7 +432,7 @@ private fun CategoriesLayout(
 @Composable
 private fun CategoryHeader(sec: DrawerSection, editing: Boolean, first: Boolean, last: Boolean, a: DrawerActions, rename: () -> Unit, modifier: Modifier) {
     val c = LocalCrimson.current
-    Row(modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.testTag("drawer_header").fillMaxWidth().padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { SectionLabel(sec.title, trailing = "%02d".format(sec.apps.size)) }
         if (editing) {
             listOf("▲" to { a.move(sec.id, -1) }, "▼" to { a.move(sec.id, 1) }, "✎" to rename, "✕" to { a.delete(sec.id) }).forEachIndexed { i, (g, f) ->
@@ -436,10 +458,10 @@ private fun ListLayout(apps: List<AppEntry>, settings: LauncherSettings, pull: N
                 item(key = "L$letter") { CText(letter.toString(), Modifier.padding(top = 10.dp, bottom = 2.dp), size = 14.sp, color = c.accent, family = CrimsonFonts.dots, weight = FontWeight.Black) }
                 items(items, key = { it.key }) { app ->
                     Row(
-                        Modifier.fillMaxWidth().clickable(role = Role.Button) { a.launch(app) }.padding(vertical = 6.dp),
+                        Modifier.testTag("drawer_row").fillMaxWidth().clickable(role = Role.Button) { a.launch(app) }.padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AppIcon(app, settings.iconStyle, (38 * settings.iconScale).dp)
+                        AppIcon(app, settings.iconStyle, (38 * settings.iconScale * settings.drawer.iconScale).dp)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             CText(app.label, size = (settings.icons.labelSize + 4).sp, color = c.text)
@@ -461,14 +483,14 @@ private fun SearchFirstLayout(sections: List<DrawerSection>, data: DrawerData, s
         item(key = "everything", span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { NeonButton("SEARCH CONTACTS, FILES, SETTINGS…", { a.searchEverything("") }, Modifier.fillMaxWidth(), compact = true) }
         }
-        extras(data, settings, size, a)
-        if (data.recents.isNotEmpty()) { label("lbl_rec", "RECENT"); appItems(data.recents.take(settings.gridColumns), "r_", settings, size, a) }
         item(key = "cats", span = { GridItemSpan(maxLineSpan) }) {
-            Column {
+            Column(Modifier.testTag("drawer_chips")) {
                 SectionLabel("CATEGORIES", Modifier.padding(top = 10.dp, bottom = 6.dp))
                 ChoiceRow(sections.map { it.id }, null as String?, { id -> sections.first { it.id == id }.let { s -> "${s.title} ${s.apps.size}" } }, { onCategory(it) })
             }
         }
+        extras(data, settings, size, a)
+        if (data.recents.isNotEmpty()) { label("lbl_rec", "RECENT"); appItems(data.recents.take(settings.gridColumns), "r_", settings, size, a) }
         item(key = "hint", span = { GridItemSpan(maxLineSpan) }) { CText("TYPE TO SEARCH · ENTER RUNS COMMANDS", Modifier.padding(top = 16.dp), size = 10.sp, color = c.textDim, spacing = 1.sp) }
     }
 }
@@ -482,7 +504,7 @@ private fun FoldersLayout(sections: List<DrawerSection>, data: DrawerData, setti
             Column(
                 Modifier.neonPlate(c.accent.copy(alpha = 0.5f), c.surface.copy(alpha = 0.85f), remember { ChamferShape(12.dp) }, glow = 0.2f)
                     .clickable(role = Role.Button, onClickLabel = "Open ${sec.title}") { open = sec.id }
-                    .semantics { contentDescription = "Folder ${sec.title}" }.padding(10.dp),
+                    .testTag("drawer_folder").semantics { contentDescription = "Folder ${sec.title}" }.padding(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

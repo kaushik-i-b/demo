@@ -1,7 +1,7 @@
 name: Build APK
 on:
   push:
-    branches: [crimson-launcher, crimson-v0.2, crimson-v2, crimson-v2.1]
+    branches: [crimson-launcher, crimson-v0.2, crimson-v2, crimson-v2.1, crimson-v2.1.1]
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,21 +17,47 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      # Keeps the CI debug keystore stable across runs so updates install over each other.
-      # The key lives only in the Actions cache — it is never committed.
-      - name: Restore CI signing keystore
+      # Persistent signing. Preferred: repository secrets (CRIMSON_RELEASE_KEYSTORE_B64 + CRIMSON_RELEASE_KS_PASS).
+      # Otherwise a CI-generated release key (random password, stored next to it) kept in the Actions cache.
+      # Neither the key nor its password is ever committed or printed.
+      - name: Restore CI release keystore
         id: ks
         uses: actions/cache/restore@v4
         with:
-          path: ~/.android/debug.keystore
-          key: crimson-ci-debug-keystore-v21
-      # Optional, preferred: a stable dev key from a repository secret (base64 of a keystore with the
-      # standard debug alias/passwords). Never printed, never committed. Without it the cached key is used.
-      - name: Stable dev signing key from repository secret (optional)
+          path: ~/.crimson-signing
+          key: crimson-release-keystore-v211
+      - name: Prepare signing key
         env:
-          KS: ${{ secrets.CRIMSON_DEV_KEYSTORE_B64 }}
+          KS_B64: ${{ secrets.CRIMSON_RELEASE_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.CRIMSON_RELEASE_KS_PASS }}
         run: |
-          if [ -n "$KS" ]; then mkdir -p ~/.android; echo "$KS" | base64 -d > ~/.android/debug.keystore; echo "Using secret dev keystore"; else echo "No secret keystore; using cached CI key"; fi
+          mkdir -p ~/.crimson-signing && chmod 700 ~/.crimson-signing
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | base64 -d > ~/.crimson-signing/secret.jks
+            echo "CRIMSON_KS_PATH=$HOME/.crimson-signing/secret.jks" >> $GITHUB_ENV
+            echo "::add-mask::$KS_PASS"; echo "CRIMSON_KS_PASS=$KS_PASS" >> $GITHUB_ENV; echo "CRIMSON_KEY_PASS=$KS_PASS" >> $GITHUB_ENV
+            echo "CRIMSON_KEY_ALIAS=${{ secrets.CRIMSON_RELEASE_KEY_ALIAS || 'crimson' }}" >> $GITHUB_ENV
+            echo "Signing with the repository-secret key"
+          else
+            if [ ! -f ~/.crimson-signing/release.jks ]; then
+              head -c 24 /dev/urandom | base64 | tr -d '/+=' > ~/.crimson-signing/pass
+              keytool -genkeypair -keystore ~/.crimson-signing/release.jks -alias crimson -keyalg RSA -keysize 4096 -validity 10000 \
+                -dname "CN=Crimson AI, OU=Crimson AI CI, O=Crimson AI, C=IN" -storepass:file ~/.crimson-signing/pass -keypass:file ~/.crimson-signing/pass -noprompt
+              echo "Generated a new CI release key (first build of this branch)"
+            else
+              echo "Using the cached CI release key"
+            fi
+            P=$(cat ~/.crimson-signing/pass); echo "::add-mask::$P"
+            echo "CRIMSON_KS_PATH=$HOME/.crimson-signing/release.jks" >> $GITHUB_ENV
+            echo "CRIMSON_KS_PASS=$P" >> $GITHUB_ENV; echo "CRIMSON_KEY_PASS=$P" >> $GITHUB_ENV; echo "CRIMSON_KEY_ALIAS=crimson" >> $GITHUB_ENV
+          fi
+      - name: Save CI release keystore
+        if: steps.ks.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.crimson-signing
+          key: crimson-release-keystore-v211
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
@@ -52,37 +78,33 @@ jobs:
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           gradle --no-daemon help -q
-      - name: Compile, test, lint and assemble
+      - name: Compile, test, assemble Lite + Full, bundle AAB
         run: |
           set -o pipefail
-          gradle --no-daemon testDebugUnitTest assembleDebug assembleDev 2>&1 | tee build.log
-          mkdir -p out
-          cp app/build/outputs/apk/dev/app-dev.apk out/Crimson-AI-v2.1-dev.apk
-          cp app/build/outputs/apk/debug/app-debug.apk out/Crimson-AI-v2.1-debug.apk
+          gradle --no-daemon testFullDebugUnitTest assembleLiteRelease assembleFullRelease bundleFullRelease 2>&1 | tee build.log
+          mkdir -p out dist
+          cp app/build/outputs/apk/lite/release/app-lite-release.apk out/Crimson-AI-v2.1.1-Lite.apk
+          cp app/build/outputs/apk/full/release/app-full-release.apk out/Crimson-AI-v2.1.1-Full.apk
+          cp app/build/outputs/bundle/fullRelease/app-full-release.aab out/Crimson-AI-v2.1.1-Full.aab
           ls -la out
-          # Public certificate fingerprint only (lets you confirm updates are signed by the same key).
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          mkdir -p dist; $BT/apksigner verify --print-certs out/Crimson-AI-v2.1-dev.apk | grep -E "SHA-256|DN" > dist/signing-cert.txt || true
-          sha256sum out/Crimson-AI-v2.1-dev.apk > dist/apk-sha256.txt
-      # Save the dev key right after it is created/used (not in a post step that can be skipped).
-      - name: Save CI signing keystore
-        if: steps.ks.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: crimson-ci-debug-keystore-v21
+          for f in Lite Full; do echo "== $f"; $BT/apksigner verify --print-certs out/Crimson-AI-v2.1.1-$f.apk | grep -E "SHA-256|DN"; done > dist/signing-cert.txt
+          sha256sum out/* > dist/sha256.txt
+      - name: Manifest audit (Lite + Full)
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          python3 .github/scripts/verify-manifest.py $BT/aapt2 out/Crimson-AI-v2.1.1-Lite.apk out/Crimson-AI-v2.1.1-Full.apk dist/manifest-audit.txt
       - name: Lint
         if: success()
         continue-on-error: true
-        run: gradle --no-daemon lintDebug 2>&1 | tail -n 40 | tee lint.log
+        run: gradle --no-daemon lintFullDebug 2>&1 | tail -n 40 | tee lint.log
       - name: Lint summary
         if: always()
         run: |
           mkdir -p dist
           python3 - <<'PY' > dist/lint-summary.txt || true
           import collections, xml.etree.ElementTree as E
-          r = E.parse('app/build/reports/lint-results-debug.xml').getroot()
+          r = E.parse('app/build/reports/lint-results-fullDebug.xml').getroot()
           c = collections.Counter((i.get('severity'), i.get('id')) for i in r.findall('issue'))
           for (sev, iid), n in sorted(c.items()): print(f"{n:4d}  {sev:12s} {iid}")
           for i in r.findall('issue'):
@@ -121,8 +143,8 @@ jobs:
           cp build.log dist/build.log 2>/dev/null || true
           cp lint.log dist/lint.log 2>/dev/null || true
           # APKs are committed only when the commit message asks for it ([apk]) to keep history small.
-          if printf '%s' "$COMMIT_MSG" | grep -q "\[apk\]" && [ -f out/Crimson-AI-v2.1-dev.apk ]; then cp out/Crimson-AI-v2.1-dev.apk dist/; fi
-          if [ -d app/build/test-results/testDebugUnitTest ]; then cat app/build/test-results/testDebugUnitTest/*.xml | grep -E '<testsuite ' > dist/tests.txt || true; fi
+          if printf '%s' "$COMMIT_MSG" | grep -q "\[apk\]" && [ -f out/Crimson-AI-v2.1.1-Full.apk ]; then rm -f dist/*.apk dist/*.aab; cp out/Crimson-AI-v2.1.1-* dist/; fi
+          if [ -d app/build/test-results/testFullDebugUnitTest ]; then cat app/build/test-results/testFullDebugUnitTest/*.xml | grep -E '<testsuite ' > dist/tests.txt || true; fi
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -f dist
@@ -137,13 +159,18 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: Crimson-AI-v2.1-dev.apk
-          path: out/Crimson-AI-v2.1-dev.apk
+          name: Crimson-AI-v2.1.1-Lite.apk
+          path: out/Crimson-AI-v2.1.1-Lite.apk
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: Crimson-AI-v2.1-debug.apk
-          path: out/Crimson-AI-v2.1-debug.apk
+          name: Crimson-AI-v2.1.1-Full.apk
+          path: out/Crimson-AI-v2.1.1-Full.apk
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Crimson-AI-v2.1.1-Full.aab
+          path: out/Crimson-AI-v2.1.1-Full.aab
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -398,6 +398,7 @@ object VoiceHooks {
             if (ok) begin() else vm.toast("MICROPHONE PERMISSION DENIED · VOICE OFF")
         }
         fun startOrAsk() {
+            if (com.crimson.launcher.launcher.Edition.lite) { vm.toast("VOICE INPUT IS PART OF CRIMSON AI FULL"); return }
             if (androidx.core.content.ContextCompat.checkSelfPermission(activity, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) begin()
             else perm.launch(android.Manifest.permission.RECORD_AUDIO)
         }

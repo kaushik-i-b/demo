@@ -89,10 +89,15 @@ fun ColumnScope.NotificationDashboard(
     SectionLabel("NOTIFICATIONS", trailing = if (s.dashboard && granted) "${items.size}" else null)
     Spacer(Modifier.height(6.dp))
     when {
+        com.crimson.launcher.launcher.Edition.lite -> {
+            CText(com.crimson.launcher.launcher.Edition.liteNote(com.crimson.launcher.launcher.Edition.Feature.NOTIFICATIONS), size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 3)
+            return
+        }
         !s.dashboard -> {
-            CText("OPTIONAL. WHEN ON, CRIMSON SHOWS YOUR NOTIFICATIONS HERE, GROUPED AND CATEGORISED ON THE PHONE. CONTENTS STAY IN MEMORY: NEVER SAVED, LOGGED, BACKED UP OR SENT. ONE-TIME CODES AND BANKING TEXT ARE HIDDEN.", size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 5)
+            CText("PRIVACY DISCLOSURE", size = 12.sp, color = c.warn, family = CrimsonFonts.orbitron, weight = FontWeight.Bold, spacing = 1.sp)
+            CText("IF YOU TURN THIS ON AND GRANT ANDROID'S 'NOTIFICATION ACCESS', CRIMSON READS THE NOTIFICATIONS ON THIS PHONE (TITLES, TEXT, ACTIONS) TO SHOW THEM HERE, GROUPED AND CATEGORISED. THEY ARE PROCESSED ON THE PHONE ONLY AND KEPT IN MEMORY: NEVER SAVED, LOGGED, BACKED UP, SENT ANYWHERE OR GIVEN TO AI. ONE-TIME CODES AND BANKING TEXT ARE HIDDEN. YOU CAN REVOKE ACCESS AT ANY TIME IN ANDROID SETTINGS.", size = 10.sp, color = c.text, spacing = 0.5.sp, maxLines = 9)
             Spacer(Modifier.height(6.dp))
-            NeonButton("ENABLE NOTIFICATION DASHBOARD", a.enable, compact = true)
+            NeonButton("AGREE AND ENABLE NOTIFICATION DASHBOARD", a.enable, compact = true)
             return
         }
         !granted -> {

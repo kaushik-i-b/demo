@@ -16,36 +16,61 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.crimson.launcher"
+        applicationId = "com.crimson.ai"
         minSdk = 29
         targetSdk = 35
-        versionCode = 21
-        versionName = "2.1.0"
+        versionCode = 22
+        versionName = "2.1.1"
         buildConfigField("boolean", "GLYPH_SDK", hasGlyphSdk.toString())
         resValue("string", "app_name", "Crimson AI")
+    }
+
+    // Persistent signing. CI provides a stable release keystore through environment variables
+    // (from a repository secret when configured, otherwise from the branch's CI cache).
+    // Nothing is committed; without the variables, local builds fall back to the debug key.
+    signingConfigs {
+        create("crimson") {
+            val ks = System.getenv("CRIMSON_KS_PATH")
+            if (ks != null && file(ks).exists()) {
+                storeFile = file(ks)
+                storePassword = System.getenv("CRIMSON_KS_PASS")
+                keyAlias = System.getenv("CRIMSON_KEY_ALIAS")
+                keyPassword = System.getenv("CRIMSON_KEY_PASS")
+            } else {
+                initWith(getByName("debug"))
+            }
+        }
+    }
+
+    // Lite: sideload-friendly. No notification listener and none of the sensitive runtime permissions
+    // (contacts, calendar, microphone, media, usage stats); those features are hidden, not broken.
+    // Full: everything, including optional notification access, with in-app privacy disclosures.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("lite") {
+            dimension = "edition"
+            applicationIdSuffix = ".lite"
+            versionNameSuffix = "-lite"
+            buildConfigField("boolean", "LITE", "true")
+            resValue("string", "app_name", "Crimson AI Lite")
+        }
+        create("full") {
+            dimension = "edition"
+            buildConfigField("boolean", "LITE", "false")
+            resValue("string", "app_name", "Crimson AI")
+        }
     }
 
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            resValue("string", "app_name", "Crimson v2.1 Debug")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // CI signs with its cached CI keystore. No keys are committed.
-            signingConfig = signingConfigs.getByName("debug")
-        }
-        // Optimised, separately installable development build (Crimson-AI-v2.1-dev.apk).
-        // Different applicationId, so the existing Crimson install stays as a fallback.
-        create("dev") {
-            initWith(getByName("release"))
-            applicationIdSuffix = ".dev"
-            versionNameSuffix = "-dev"
-            matchingFallbacks += listOf("release")
-            resValue("string", "app_name", "Crimson v2.1 Dev")
+            signingConfig = signingConfigs.getByName("crimson")
         }
     }
 

@@ -98,3 +98,25 @@ class CompanionClockTileService : TileService() {
     }
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
 }
+
+
+/** Asks Android (13+) to add a Crimson tile to Quick Settings; the user confirms in a system dialog. */
+object TileRequests {
+    fun requestCompanionTile(context: android.content.Context, report: (String) -> Unit) {
+        if (Build.VERSION.SDK_INT < 33) { report("ADD THE TILE BY EDITING QUICK SETTINGS"); return }
+        runCatching {
+            val sbm = context.getSystemService(android.app.StatusBarManager::class.java)
+            sbm.requestAddTileService(
+                android.content.ComponentName(context, CompanionClockTileService::class.java), "Crimson Clock",
+                android.graphics.drawable.Icon.createWithResource(context, com.crimson.launcher.R.drawable.ic_tile_crimson), context.mainExecutor,
+            ) { code ->
+                report(when (code) {
+                    android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "CRIMSON CLOCK TILE ADDED"
+                    android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "THE TILE IS ALREADY IN QUICK SETTINGS"
+                    android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> "TILE NOT ADDED"
+                    else -> "ANDROID COULD NOT ADD THE TILE (CODE $code) · EDIT QUICK SETTINGS TO ADD IT"
+                })
+            }
+        }.onFailure { report("ADD THE TILE BY EDITING QUICK SETTINGS") }
+    }
+}

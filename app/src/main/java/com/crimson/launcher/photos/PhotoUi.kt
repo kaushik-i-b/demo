@@ -82,7 +82,7 @@ fun rememberPhotoAnalysisFor(ui: PhotoUi?, id: String?, t: PhotoTransform, aspec
  * of the user's dim and the minimum needed for 4.5:1 text contrast over the photo's bright areas.
  */
 @Composable
-fun PhotoBackground(id: String, t: PhotoTransform, dim: Float, blur: Int, analysis: PhotoAnalysis?, darkText: Boolean, modifier: Modifier = Modifier) {
+fun PhotoBackground(id: String, t: PhotoTransform, dim: Float, blur: Int, analysis: PhotoAnalysis?, darkText: Boolean, modifier: Modifier = Modifier, scrim: Boolean = true) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val d = LocalDensity.current
         val w = with(d) { maxWidth.roundToPx() }; val h = with(d) { maxHeight.roundToPx() }
@@ -96,12 +96,13 @@ fun PhotoBackground(id: String, t: PhotoTransform, dim: Float, blur: Int, analys
             }
         }
         val bright = analysis?.brightLum ?: 0.6
-        if (darkText) {
+        if (!scrim) Unit
+        else if (darkText) {
             val veil = maxOf(dim * 0.6f, Contrast.veilForDarkText(analysis?.bandLum?.minOrNull() ?: 0.2))
             Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = veil)))
         } else {
-            val scrim = maxOf(dim, Contrast.scrimForLightText(bright))
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = scrim)))
+            val sa = maxOf(dim, Contrast.scrimForLightText(bright))
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = sa)))
         }
     }
 }

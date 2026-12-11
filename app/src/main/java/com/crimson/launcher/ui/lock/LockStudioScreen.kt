@@ -51,8 +51,10 @@ import java.time.LocalDateTime
 
 class LockStudioActions(
     val update: ((LockSettings) -> LockSettings) -> Unit,
-    val setLockWallpaper: (photoId: String) -> Unit,
+    val applyWallpaper: (photoId: String, t: com.crimson.launcher.domain.PhotoTransform, home: Boolean, lock: Boolean) -> Unit,
     val openCompanion: () -> Unit,
+    val addTile: (() -> Unit)?,
+    val openSystem: (android.content.Intent) -> Unit,
     val close: () -> Unit,
 )
 
@@ -83,22 +85,43 @@ fun LockLayout(s: LauncherSettings, l: LockSettings, photoId: String?, now: Loca
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LockStudioScreen(s: LauncherSettings, now: LocalDateTime, battery: Int?, charging: Boolean, notifCount: Int?, media: String?, a: LockStudioActions) {
+fun LockStudioScreen(
+    s: LauncherSettings, now: LocalDateTime, battery: Int?, charging: Boolean, notifCount: Int?, media: String?,
+    wallpaperResult: com.crimson.launcher.photos.WallpaperResult?, a: LockStudioActions,
+) {
     val c = LocalCrimson.current
     val l = s.lock
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val store = LocalPhotoUi.current?.store
-    val photo = (s.photos.lockPhoto ?: s.photos.homePhoto)?.takeIf { store?.exists(it) == true }
-    val pick = rememberPhotoPicker { id -> a.setLockWallpaper(id) }
+    val companionPhoto = when (l.companionBackground) {
+        com.crimson.launcher.domain.CompanionBackground.LOCK_PHOTO -> s.photos.lockPhoto ?: s.photos.homePhoto
+        com.crimson.launcher.domain.CompanionBackground.HOME_PHOTO -> s.photos.homePhoto
+        com.crimson.launcher.domain.CompanionBackground.PLAIN -> null
+    }?.takeIf { store?.exists(it) == true }
+    val wallpaperStyle = androidx.compose.runtime.remember { com.crimson.launcher.launcher.SystemActions.wallpaperAndStyle(ctx) }
+    val lockSettings = androidx.compose.runtime.remember { com.crimson.launcher.launcher.SystemActions.lockScreenSettings(ctx) }
     PanelSurface(alpha = 0.985f) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp)) {
             PanelHeader("LOCK SCREEN STUDIO", "LCK//", a.close)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Box(Modifier.width(170.dp).aspectRatio(9f / 19.5f).clip(RoundedCornerShape(22.dp)).border(1.dp, c.accent.copy(alpha = 0.6f), RoundedCornerShape(22.dp))) {
-                    LockLayout(s, l, photo, now, battery, charging, notifCount, media, scale = 0.42f)
-                }
-            }
-            CText("PREVIEW · CRIMSON CANNOT REPLACE ANDROID'S LOCK SCREEN CLOCK", Modifier.fillMaxWidth().padding(vertical = 6.dp), size = 9.sp, color = c.textDim, spacing = 0.6.sp, align = androidx.compose.ui.text.style.TextAlign.Center)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                // ---------------------------------------------------------------- 1
+                SectionLabel("1 · NATIVE ANDROID LOCK SCREEN WALLPAPER", trailing = "WORKS")
+                CText("SETS THE WALLPAPER ANDROID SHOWS ON ITS OWN SECURE LOCK SCREEN (WallpaperManager, LOCK ONLY — YOUR HOME WALLPAPER IS NOT CHANGED).", size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 3)
+                Spacer(Modifier.height(8.dp))
+                com.crimson.launcher.ui.customize.WallpaperEditor(
+                    com.crimson.launcher.ui.customize.WallpaperTarget.LOCK, s.photos.lockPhoto ?: s.photos.homePhoto, s.photos.lockTransform, wallpaperResult,
+                ) { id, t -> a.applyWallpaper(id, t, false, true) }
+                Spacer(Modifier.height(18.dp))
+                // ---------------------------------------------------------------- 2
+                SectionLabel("2 · CRIMSON COMPANION CLOCK", trailing = "EXPERIMENTAL")
+                CText("A CRIMSON SCREEN THAT CAN APPEAR ON TOP OF THE LOCK SCREEN WHEN YOU OPEN IT. IT DOES NOT REPLACE ANDROID'S LOCK SCREEN OR CLOCK: THE PHONE STAYS LOCKED, PIN/FINGERPRINT AND EMERGENCY CALL STAY ANDROID'S, AND A TAP CLOSES IT.", size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 5)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    Box(Modifier.width(170.dp).aspectRatio(9f / 19.5f).clip(RoundedCornerShape(22.dp)).border(1.dp, c.accent.copy(alpha = 0.6f), RoundedCornerShape(22.dp))) {
+                        LockLayout(s, l, companionPhoto, now, battery, charging, notifCount, media, scale = 0.42f)
+                    }
+                }
+                CText("LIVE PREVIEW OF THE COMPANION CLOCK", Modifier.fillMaxWidth().padding(vertical = 4.dp), size = 9.sp, color = c.textDim, align = androidx.compose.ui.text.style.TextAlign.Center)
                 SectionLabel("CLOCK", trailing = "${LockClock.entries.size} STYLES")
                 Spacer(Modifier.height(6.dp))
                 ChoiceRow(LockClock.entries, l.clock, { it.title }, { v -> a.update { it.copy(clock = v) } })
@@ -108,25 +131,47 @@ fun LockStudioScreen(s: LauncherSettings, now: LocalDateTime, battery: Int?, cha
                 ChoiceRow(Typography.entries, l.typography, { it.title }, { v -> a.update { it.copy(typography = v) } })
                 Spacer(Modifier.height(8.dp))
                 ChoiceRow(LockColor.entries, l.color, { it.title }, { v -> a.update { it.copy(color = v) } })
+                Spacer(Modifier.height(8.dp))
+                CText("BACKGROUND", size = 12.sp, color = c.textDim)
+                ChoiceRow(com.crimson.launcher.domain.CompanionBackground.entries, l.companionBackground, { it.title }, { v -> a.update { it.copy(companionBackground = v) } })
                 CrimsonSwitch("DATE", l.showDate, { v -> a.update { it.copy(showDate = v) } })
                 CrimsonSwitch("BATTERY", l.showBattery, { v -> a.update { it.copy(showBattery = v) } })
                 CrimsonSwitch("MEDIA TITLE", l.showMedia, { v -> a.update { it.copy(showMedia = v) } })
                 CrimsonSwitch("NOTIFICATION COUNT (NEVER CONTENT)", l.showNotificationCount, { v -> a.update { it.copy(showNotificationCount = v) } })
-                Spacer(Modifier.height(12.dp))
-                SectionLabel("NATIVE · ANDROID LOCK SCREEN")
-                CText("ANDROID ONLY LETS APPS SET THE LOCK SCREEN WALLPAPER. CLOCK, PIN, FINGERPRINT, EMERGENCY CALL AND NOTIFICATION PRIVACY STAY ANDROID'S.", size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 3)
+                CrimsonSwitch("ALLOW OVER THE LOCK SCREEN", l.companion, { v -> a.update { it.copy(companion = v) } })
                 Spacer(Modifier.height(6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NeonButton("CHOOSE LOCK WALLPAPER PHOTO", pick, compact = true)
-                    s.photos.homePhoto?.takeIf { store?.exists(it) == true }?.let { home -> NeonButton("USE HOME PHOTO", { a.setLockWallpaper(home) }, compact = true) }
-                }
-                Spacer(Modifier.height(12.dp))
-                SectionLabel("EXPERIMENTAL · COMPANION CLOCK")
-                CText("SHOWS THIS CLOCK OVER THE LOCK SCREEN ONLY WHEN YOU OPEN IT (CRIMSON CLOCK TILE IN QUICK SETTINGS). THE PHONE STAYS LOCKED: TAP TO RETURN TO ANDROID'S LOCK SCREEN. NOT A LOCK SCREEN REPLACEMENT.", size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 4)
-                CrimsonSwitch("ENABLE COMPANION CLOCK", l.companion, { v -> a.update { it.copy(companion = v) } })
-                if (l.companion) NeonButton("OPEN COMPANION NOW", a.openCompanion, compact = true)
+                NeonButton("OPEN COMPANION CLOCK NOW", a.openCompanion, Modifier.fillMaxWidth(), active = true, compact = true)
+                CText("HOW TO USE IT ON THE LOCK SCREEN: TURN ON 'ALLOW OVER THE LOCK SCREEN', ADD THE 'CRIMSON CLOCK' TILE TO QUICK SETTINGS, THEN PULL DOWN QUICK SETTINGS ON THE LOCK SCREEN AND TAP IT. ANDROID DOES NOT LET APPS SHOW IT AUTOMATICALLY.", Modifier.padding(top = 4.dp), size = 9.5.sp, color = c.textDim, spacing = 0.5.sp, maxLines = 5)
+                if (a.addTile != null) { Spacer(Modifier.height(6.dp)); NeonButton("ADD 'CRIMSON CLOCK' TILE TO QUICK SETTINGS", a.addTile, Modifier.fillMaxWidth(), compact = true) }
+                Spacer(Modifier.height(18.dp))
+                // ---------------------------------------------------------------- 3
+                SectionLabel("3 · NATIVE ANDROID LOCK SCREEN SETTINGS", trailing = "SYSTEM")
+                CText("THE SYSTEM LOCK SCREEN CLOCK, SHORTCUTS AND NOTIFICATION PRIVACY CAN ONLY BE CHANGED IN ANDROID / NOTHING OS. CRIMSON OPENS THOSE SCREENS FOR YOU:", size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 3)
+                Spacer(Modifier.height(6.dp))
+                if (wallpaperStyle != null) NeonButton("WALLPAPER & STYLE → ${wallpaperStyle.appLabel.uppercase()}", { a.openSystem(wallpaperStyle.intent) }, Modifier.fillMaxWidth(), compact = true)
+                else CText("NO SYSTEM WALLPAPER & STYLE EDITOR FOUND ON THIS PHONE.", size = 10.sp, color = c.warn)
+                Spacer(Modifier.height(6.dp))
+                if (lockSettings != null) NeonButton("LOCK SCREEN SETTINGS → ${lockSettings.appLabel.uppercase()}", { a.openSystem(lockSettings.intent) }, Modifier.fillMaxWidth(), compact = true)
+                Spacer(Modifier.height(10.dp))
+                Capability("LOCK SCREEN WALLPAPER", "CRIMSON CAN SET IT (SECTION 1)", true)
+                Capability("COMPANION CLOCK OVER LOCK SCREEN", "EXPERIMENTAL, ON REQUEST ONLY", true)
+                Capability("SYSTEM LOCK SCREEN CLOCK STYLE", "ANDROID / NOTHING OS ONLY", false)
+                Capability("LOCK SCREEN SHORTCUTS & NOTIFICATIONS", "ANDROID / NOTHING OS ONLY", false)
+                Capability("PIN, FINGERPRINT, EMERGENCY CALL", "ALWAYS ANDROID'S — NEVER TOUCHED", false)
                 Spacer(Modifier.height(30.dp))
             }
+        }
+    }
+}
+
+@Composable
+fun Capability(what: String, how: String, crimson: Boolean) {
+    val c = LocalCrimson.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        CText(if (crimson) "✓" else "✕", Modifier.width(20.dp), size = 12.sp, color = if (crimson) c.accent else c.textDim)
+        Column(Modifier.weight(1f)) {
+            CText(what, size = 11.sp, color = c.text, spacing = 0.5.sp)
+            CText(how, size = 9.sp, color = c.textDim, spacing = 0.5.sp)
         }
     }
 }

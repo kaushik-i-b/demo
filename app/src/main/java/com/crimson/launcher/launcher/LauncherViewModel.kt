@@ -321,11 +321,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun deleteCustomTheme(id: String) = updateSettings { s -> s.copy(customThemes = s.customThemes.filter { it.id != id }) }
     fun applyCustomTheme(id: String) = updateSettings { s -> s.customThemes.firstOrNull { it.id == id }?.bundle?.applyTo(s) ?: s }
 
-    fun setLockWallpaper(id: String) = viewModelScope.launch {
-        val ok = photoStore.applySystemWallpaper(id, settings.value.photos.lockTransform, home = false, lock = true)
-        if (ok) updateSettings { it.copy(photos = it.photos.copy(lockPhoto = id)) }
-        toast(if (ok) "ANDROID LOCK SCREEN WALLPAPER SET" else "ANDROID REFUSED THE LOCK SCREEN WALLPAPER")
+    /** Last wallpaper operation, shown in Lock Screen Studio / Wallpapers (not just a toast). */
+    val wallpaperResult = MutableStateFlow<com.crimson.launcher.photos.WallpaperResult?>(null)
+
+    fun applyWallpaper(id: String, t: com.crimson.launcher.domain.PhotoTransform, home: Boolean, lock: Boolean) = viewModelScope.launch {
+        wallpaperResult.value = com.crimson.launcher.photos.WallpaperResult(false, "APPLYING…")
+        val r = photoStore.applySystemWallpaper(id, t, home, lock)
+        wallpaperResult.value = r
+        if (r.ok) updateSettings { s ->
+            s.copy(photos = s.photos.copy(
+                lockPhoto = if (lock) id else s.photos.lockPhoto, lockTransform = if (lock) t else s.photos.lockTransform,
+                androidHomePhoto = if (home) id else s.photos.androidHomePhoto, androidHomeTransform = if (home) t else s.photos.androidHomeTransform,
+            ))
+        }
+        toast(r.message)
     }
+
+    fun setLockWallpaper(id: String) = applyWallpaper(id, settings.value.photos.lockTransform, home = false, lock = true)
 
     /** Starred contacts for Crimson Edge; read on demand, only with READ_CONTACTS already granted. */
     suspend fun starredContacts(): List<com.crimson.launcher.ui.edge.EdgeContact> = kotlinx.coroutines.withContext(Dispatchers.IO) {

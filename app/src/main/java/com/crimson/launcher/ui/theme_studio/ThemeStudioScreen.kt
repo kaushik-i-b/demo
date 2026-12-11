@@ -109,9 +109,9 @@ fun ThemeStudioScreen(settings: LauncherSettings, sampleApps: List<AppEntry>, a:
     }
     val pickLock = rememberPhotoPicker { id ->
         scope.launch {
-            val ok = photoUi?.store?.applySystemWallpaper(id, candidate.photos.lockTransform, home = false, lock = true) == true
-            if (ok) a.update { it.copy(photos = it.photos.copy(lockPhoto = id)) }
-            a.toast(if (ok) "LOCK SCREEN WALLPAPER SET (ANDROID)" else "ANDROID REFUSED THE LOCK SCREEN WALLPAPER")
+            val r = photoUi?.store?.applySystemWallpaper(id, candidate.photos.lockTransform, home = false, lock = true)
+            if (r?.ok == true) a.update { it.copy(photos = it.photos.copy(lockPhoto = id)) }
+            a.toast(r?.message ?: "PHOTO STORE UNAVAILABLE")
         }
     }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -171,9 +171,9 @@ fun ThemeStudioScreen(settings: LauncherSettings, sampleApps: List<AppEntry>, a:
                     applyAndroid = { home, lock ->
                         val id = homePhoto ?: return@Photos a.toast("CHOOSE A PHOTO FIRST")
                         scope.launch {
-                            val ok = photoUi?.store?.applySystemWallpaper(id, candidate.photos.homeTransform, home, lock) == true
-                            if (ok && lock) a.update { it.copy(photos = it.photos.copy(lockPhoto = id)) }
-                            a.toast(if (ok) "ANDROID WALLPAPER UPDATED" else "ANDROID REFUSED THE WALLPAPER")
+                            val r = photoUi?.store?.applySystemWallpaper(id, candidate.photos.homeTransform, home, lock)
+                            if (r?.ok == true && lock) a.update { it.copy(photos = it.photos.copy(lockPhoto = id)) }
+                            a.toast(r?.message ?: "PHOTO STORE UNAVAILABLE")
                         }
                     })
                 Spacer(Modifier.height(14.dp))

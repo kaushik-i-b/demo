@@ -267,9 +267,12 @@ fun CustomizeSheet(
     update: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onAllSettings: () -> Unit,
     onDismiss: () -> Unit,
+    onCustomize: () -> Unit = {},
 ) {
     BottomSheetFrame(onDismiss) {
         SectionLabel("CUSTOMIZE")
+        Spacer(Modifier.height(12.dp))
+        NeonButton("OPEN CUSTOMISE DASHBOARD (PREVIEW · APPLY · RESET)", onCustomize, Modifier.fillMaxWidth(), active = true, compact = true)
         Spacer(Modifier.height(12.dp))
         ThemeSwatches(settings.theme, settings.customHue) { t -> update { it.copy(theme = t) } }
         Spacer(Modifier.height(14.dp))

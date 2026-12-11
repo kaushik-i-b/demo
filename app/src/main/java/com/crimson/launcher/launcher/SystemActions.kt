@@ -37,6 +37,26 @@ object SystemActions {
 
     fun open(context: Context, intent: Intent): Boolean = start(context, intent)
 
+    /** A system screen Crimson can open, with the name of the app that will actually handle it. */
+    data class SystemScreen(val intent: Intent, val appLabel: String)
+
+    private fun resolve(context: Context, intent: Intent): SystemScreen? = runCatching {
+        val pm = context.packageManager
+        val ri = pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            .filter { it.activityInfo.packageName != context.packageName }
+            .sortedByDescending { (it.activityInfo.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 }
+            .firstOrNull() ?: return null
+        SystemScreen(Intent(intent).setClassName(ri.activityInfo.packageName, ri.activityInfo.name), ri.loadLabel(pm).toString())
+    }.getOrNull()
+
+    /** The system "Wallpaper & style" editor (where Android/Nothing OS customise lock-screen clocks, if supported). */
+    fun wallpaperAndStyle(context: Context): SystemScreen? = resolve(context, Intent(Intent.ACTION_SET_WALLPAPER))
+
+    /** Lock screen settings, falling back to security settings, then the main Settings page. */
+    fun lockScreenSettings(context: Context): SystemScreen? =
+        listOf("android.settings.LOCK_SCREEN_SETTINGS", Settings.ACTION_SECURITY_SETTINGS, Settings.ACTION_SETTINGS)
+            .firstNotNullOfOrNull { resolve(context, Intent(it)) }
+
     fun settingsPage(context: Context, action: String): Boolean = start(context, Intent(action)) || systemSettings(context)
 
     /** Opens the dialer with the emergency number pre-filled; the user presses call. */

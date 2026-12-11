@@ -32,6 +32,8 @@ object ConfigCodec {
     fun upgrade(s: LauncherSettings): LauncherSettings {
         var out = s
         if (out.schema < 4 && out.gestures.swipeDown == GestureAction.SEARCH) out = out.copy(gestures = out.gestures.copy(swipeDown = GestureAction.CONTROL_CENTRE))
+        // 4→5 (v2.1.1): the one-handed layout became COMPACT + a one-handed switch usable with any grid.
+        if (out.drawer.layout == DrawerLayout.ONE_HANDED) out = out.copy(drawer = out.drawer.copy(layout = DrawerLayout.COMPACT, oneHanded = true))
         return if (out.schema < CONFIG_SCHEMA) out.copy(schema = CONFIG_SCHEMA) else out
     }
 

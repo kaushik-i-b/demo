@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
  * The whole launcher configuration. Persisted as versioned JSON (DataStore) and used
  * directly for backup / theme export. Every field has a default so older JSON keeps loading.
  */
-const val CONFIG_SCHEMA = 4
+const val CONFIG_SCHEMA = 5
 
 @Serializable
 enum class ThemePreset(val title: String, val argb: Long) {
@@ -199,8 +199,11 @@ data class ProfileSettings(
 )
 
 @Serializable
-enum class DrawerLayout(val title: String) {
-    GRID("GRID"), CATEGORIES("SMART CATEGORIES"), LIST("A–Z LIST"), SEARCH_FIRST("SEARCH-FIRST"), ONE_HANDED("ONE-HANDED"), FOLDERS("CATEGORY FOLDERS"),
+enum class DrawerLayout(val title: String, val legacy: Boolean = false) {
+    GRID("GRID"), LIST("A–Z LIST"), CATEGORIES("SMART CATEGORIES"), COMPACT("COMPACT"), FOLDERS("FOLDERS"), SEARCH_FIRST("SEARCH-FIRST"),
+    /** v2.1.0 only; upgraded to COMPACT + oneHanded. */
+    ONE_HANDED("ONE-HANDED", legacy = true);
+    companion object { val visible get() = entries.filter { !it.legacy } }
 }
 
 @Serializable enum class DrawerBackground(val title: String) { THEME("THEME"), AMOLED("AMOLED"), TRANSLUCENT("TRANSLUCENT"), PHOTO("PHOTO") }
@@ -231,6 +234,16 @@ data class DrawerSettings(
     /** Apps kept in Crimson's private folder (hidden in drawer/search/home until unlocked). */
     val privateApps: List<String> = emptyList(),
     val privateRequiresAuth: Boolean = true,
+    // v2.1.1: drawer-specific look (independent of the home screen)
+    /** 0 = follow the home grid columns. */
+    val columns: Int = 0,
+    val iconScale: Float = 1f,
+    val showLabels: Boolean = true,
+    /** Search at the bottom and content gathered toward the thumb. */
+    val oneHanded: Boolean = false,
+    /** Photo for DrawerBackground.PHOTO; null = the home photo. */
+    val photo: String? = null,
+    val photoDim: Float = 0.55f,
 )
 
 @Serializable
@@ -339,6 +352,9 @@ data class PhotoSettings(
     /** Photo the user last applied to the Android lock screen (informational). */
     val lockPhoto: String? = null,
     val lockTransform: PhotoTransform = PhotoTransform(),
+    /** Photo + crop last applied as the Android home wallpaper (independent of Crimson's own background). */
+    val androidHomePhoto: String? = null,
+    val androidHomeTransform: PhotoTransform = PhotoTransform(),
     /** Optional, off by default: move the clock to the calmest area of the photo. */
     val smartClock: Boolean = false,
     /** Result of the last user-triggered analysis: 0 = top, 1 = middle, 2 = bottom. */

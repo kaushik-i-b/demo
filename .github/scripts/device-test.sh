@@ -3,8 +3,9 @@
 # screenshot each screen, test persistence across process death, collect crashes.
 set -x
 OUT=dist/device; rm -rf "$OUT"; mkdir -p "$OUT"
-APK=out/Crimson-AI-v2.1-dev.apk
-PKG=com.crimson.launcher.dev
+APK=out/Crimson-AI-v2.1.1-Full.apk
+LITE_APK=out/Crimson-AI-v2.1.1-Lite.apk
+PKG=com.crimson.ai
 ACT=$PKG/com.crimson.launcher.MainActivity
 R="$OUT/results.txt"; : > "$R"
 adb wait-for-device
@@ -58,8 +59,10 @@ tap_exact() {  # tap (or long-press with "long") the first non-editable node who
 import re,sys,subprocess,xml.etree.ElementTree as E
 want=sys.argv[1]; mode=sys.argv[2]
 root=E.parse('/tmp/ui.xml').getroot()
-for n in root.iter('node'):
-  if (n.get('text') or '') == want and 'EditText' not in (n.get('class') or ''):
+nodes=[n for n in root.iter('node') if (n.get('text') or '') == want and 'EditText' not in (n.get('class') or '')]
+if mode == 'last': nodes=nodes[-1:]; mode='tap'
+for n in nodes:
+  if True:
     x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds'))); x=(x1+x2)//2; y=(y1+y2)//2
     subprocess.run(['adb','shell','input','swipe',str(x),str(y),str(x),str(y),'1200'] if mode=='long' else ['adb','shell','input','tap',str(x),str(y)]); print('HIT',want); break
 else: print('MISS',want)
@@ -106,14 +109,90 @@ adb shell "input tap $CX $((H*14/100)) & sleep 0.12; input tap $CX $((H*14/100))
 check "DOUBLE TAP -> AI ASSISTANT (CHATGPT ABSENT -> LOCAL)" "OFFLINE · ON-DEVICE"
 back; back
 tap_text "apps"; sleep 2
-# --- v2.1 Phase 1: smart categorised drawer ---
-check "DRAWER DEFAULTS TO SMART CATEGORIES" "SMART CATEGORIES"
-check "CATEGORY HEADERS FROM PACKAGE DATABASE" "COMMUNICATION"; shot 03b-drawer-categories
-tap_text "smart categories"; sleep 2; check "LAYOUT PICKER LISTS 6 LAYOUTS" "CATEGORY FOLDERS"
-tap_text "□ a–z list"; sleep 2; check "A–Z LIST LAYOUT WITH FAST SCROLL" "Alphabet fast scroll"; shot 03c-drawer-list
-tap_text "a–z list"; sleep 2; tap_text "□ category folders"; sleep 2; check "FOLDERS LAYOUT" "Folder UTILITIES"; shot 03d-drawer-folders
-tap_text "category folders"; sleep 2; tap_text "□ one-handed"; sleep 2; check "ONE-HANDED LAYOUT" "ALL · ONE-HANDED"; shot 03e-drawer-onehanded
-tap_text "one-handed"; sleep 2; tap_text "□ smart categories"; sleep 2
+# --- v2.1.1 P0: every drawer layout, chosen the way a user does it (CFG › DRAWER), verified structurally ---
+check "DRAWER DEFAULTS TO SMART CATEGORIES" "Drawer layout CATEGORIES"; shot 03b-drawer-categories
+probe() {  # structural fingerprint of the visible drawer: prints one line, exit 0 if it matches layout $1
+  dump
+  python3 - "$1" "${2:-0}" <<'PY'
+import re,sys,xml.etree.ElementTree as E
+want=sys.argv[1]; cols=int(sys.argv[2])
+root=E.parse('/tmp/ui.xml').getroot()
+def b(n): return list(map(int,re.findall(r'\d+',n.get('bounds'))))
+def rid(n): return (n.get('resource-id') or '').split('/')[-1]
+desc=[n.get('content-desc') or '' for n in root.iter('node')]
+layout=next((d.split()[-1] for d in desc if d.startswith('Drawer layout ')),'?')
+apps=[n for n in root.iter('node') if rid(n)=='drawer_app']
+rows=[n for n in root.iter('node') if rid(n)=='drawer_row']
+heads=[n for n in root.iter('node') if rid(n)=='drawer_header']
+folds=[n for n in root.iter('node') if rid(n)=='drawer_folder']
+chips=[n for n in root.iter('node') if rid(n)=='drawer_chips']
+def xs(ns): return len({round(b(n)[0]/20) for n in ns})
+labeled=sum(1 for n in apps if (n.get('text') or '').strip())
+m=dict(layout=layout,apps=len(apps),app_cols=xs(apps),labeled=labeled,rows=len(rows),row_cols=xs(rows),headers=len(heads),folders=len(folds),folder_cols=xs(folds),chips=len(chips))
+ok={'GRID': m['apps']>=8 and m['app_cols']>=3 and m['headers']==0 and m['rows']==0 and m['folders']==0 and m['labeled']>0,
+    'LIST': m['rows']>=5 and m['row_cols']==1 and m['apps']==0,
+    'CATEGORIES': m['headers']>=3 and m['apps']>=4,
+    'COMPACT': m['app_cols']>=6 and m['labeled']==0 and m['headers']==0,
+    'FOLDERS': m['folders']>=3 and m['folder_cols']==3 and m['apps']==0,
+    'SEARCH_FIRST': m['chips']==1 and m['headers']==0 and m['rows']==0 and m['folders']==0}.get(want,False) and layout==want
+if cols and want in ('GRID','COMPACT'): ok = ok and m['app_cols']==cols
+print(want, 'MATCH' if ok else 'MISMATCH', m)
+sys.exit(0 if ok else 1)
+PY
+}
+set_layout() {  # $1 = chip title as shown in CFG › DRAWER
+  adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "cfg"; sleep 2; tap_exact "DRAWER"; sleep 2
+  for i in 1 2 3; do if has "LIVE PREVIEW"; then break; fi; sleep 1; done
+  tap_exact "$1" last; sleep 2
+}
+for pair in "GRID:GRID" "A–Z LIST:LIST" "SMART CATEGORIES:CATEGORIES" "COMPACT:COMPACT" "FOLDERS:FOLDERS" "SEARCH-FIRST:SEARCH_FIRST"; do
+  T=${pair%%:*}; L=${pair##*:}
+  set_layout "$T"
+  check "LIVE PREVIEW FOLLOWS SETTING ($L)" "Drawer preview $L"; shot "20-settings-preview-$L"
+  adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 3
+  if probe "$L" >> "$OUT/drawer-structure.txt"; then echo "DRAWER LAYOUT $L VISIBLY APPLIED (STRUCTURE): PASS" >> "$R"; else echo "DRAWER LAYOUT $L VISIBLY APPLIED (STRUCTURE): FAIL" >> "$R"; fi
+  shot "21-drawer-$L"
+  adb shell input keyevent KEYCODE_HOME; sleep 1
+done
+tail -6 "$OUT/drawer-structure.txt" >> "$R"
+python3 - "$OUT" >> "$R" <<'PY'
+import sys, itertools
+from PIL import Image, ImageChops, ImageStat
+out=sys.argv[1]; L=["GRID","LIST","CATEGORIES","COMPACT","FOLDERS","SEARCH_FIRST"]
+ims={}
+for l in L:
+    try:
+        im=Image.open(f"{out}/21-drawer-{l}.png").convert('L'); w,h=im.size
+        ims[l]=im.crop((0,int(h*0.12),w,int(h*0.62))).resize((270,300))
+    except Exception: pass
+worst=min((ImageStat.Stat(ImageChops.difference(ims[a],ims[b])).mean[0],a,b) for a,b in itertools.combinations(ims,2)) if len(ims)>1 else (0,'-','-')
+print("METRIC SMALLEST PIXEL DIFFERENCE BETWEEN ANY TWO LAYOUTS: %.1f (%s vs %s)" % worst)
+print("ALL 6 DRAWER LAYOUTS LOOK DIFFERENT (SCREENSHOTS):", "PASS" if len(ims)==6 and worst[0] > 6 else "FAIL")
+PY
+# Column count + persistence across process death
+set_layout "GRID"; tap_exact "6" last; sleep 2
+adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 3
+if probe GRID 6 >> "$OUT/drawer-structure.txt"; then echo "DRAWER COLUMN COUNT APPLIES (6 COLUMNS): PASS" >> "$R"; else echo "DRAWER COLUMN COUNT APPLIES (6 COLUMNS): FAIL" >> "$R"; fi
+adb shell am kill $PKG; adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 6; tap_text "apps"; sleep 3
+if probe GRID 6 >> "$OUT/drawer-structure.txt"; then echo "DRAWER LAYOUT + COLUMNS PERSIST AFTER PROCESS DEATH: PASS" >> "$R"; else echo "DRAWER LAYOUT + COLUMNS PERSIST AFTER PROCESS DEATH: FAIL" >> "$R"; fi
+shot 22-grid-6-after-restart
+# Customise dashboard: draft → Cancel keeps the drawer, Apply changes it, Reset restores defaults.
+adb shell input keyevent KEYCODE_HOME; sleep 2
+adb shell am start -n $ACT -a com.crimson.launcher.action.OPEN_PANEL --es panel CUSTOMIZE > /dev/null 2>&1; sleep 3
+check "CUSTOMISE DASHBOARD OPENS" "Customise card DRAWER"; shot 23-customise-dashboard
+tap_text "customise card drawer"; sleep 3; tap_exact "A–Z LIST" last; sleep 2
+check "CUSTOMISE: DRAFT PREVIEW (NOT APPLIED)" "PREVIEW · NOT APPLIED"; check "CUSTOMISE: PREVIEW SHOWS DRAFT" "Drawer preview LIST"; shot 23b-customise-drawer-draft
+tap_exact "CANCEL"; sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 3
+if probe GRID 6 > /dev/null; then echo "CUSTOMISE: CANCEL LEAVES DRAWER UNCHANGED: PASS" >> "$R"; else echo "CUSTOMISE: CANCEL LEAVES DRAWER UNCHANGED: FAIL" >> "$R"; fi
+adb shell am start -n $ACT -a com.crimson.launcher.action.OPEN_PANEL --es panel CUSTOMIZE > /dev/null 2>&1; sleep 3
+tap_text "customise card drawer"; sleep 3; tap_exact "A–Z LIST" last; sleep 2; tap_exact "APPLY"; sleep 2
+adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 3
+if probe LIST > /dev/null; then echo "CUSTOMISE: APPLY CHANGES THE REAL DRAWER: PASS" >> "$R"; else echo "CUSTOMISE: APPLY CHANGES THE REAL DRAWER: FAIL" >> "$R"; fi
+adb shell am start -n $ACT -a com.crimson.launcher.action.OPEN_PANEL --es panel CUSTOMIZE > /dev/null 2>&1; sleep 3
+tap_text "customise card drawer"; sleep 3; tap_exact "RESET"; sleep 2; tap_exact "APPLY"; sleep 2
+adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 3
+if probe CATEGORIES > /dev/null; then echo "CUSTOMISE: RESET RESTORES DEFAULT DRAWER: PASS" >> "$R"; else echo "CUSTOMISE: RESET RESTORES DEFAULT DRAWER: FAIL" >> "$R"; fi
+adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 2
 tap_exact "EDIT"; sleep 2; check "CATEGORY EDIT MODE" "+ NEW CATEGORY"
 tap_text "+ new category"; sleep 2; tap_edit -1; adb shell input text "daily"; sleep 1; shot 03f1-new-category-sheet; adb shell input keyevent KEYCODE_ENTER; sleep 2
 tap_exact "DONE"; sleep 1; adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 2
@@ -204,6 +283,17 @@ check "CUSTOM THEME SAVED" "TEST LOOK"
 adb shell input keyevent KEYCODE_HOME; sleep 3; shot 14c-home-white
 L=$(lum "$OUT/14c-home-white.png" 0.05 0.3 0.95 0.6); echo "METRIC HOME LUMINANCE (MINIMAL WHITE): $L" >> "$R"
 python3 -c "import sys; sys.exit(0 if $L > 0.75 else 1)" && echo "MINIMAL WHITE APPLIED TO HOME: PASS" >> "$R" || echo "MINIMAL WHITE APPLIED TO HOME: FAIL" >> "$R"
+# P1 theme propagation: the same light tokens must reach every Crimson screen, not just home.
+prop() {  # $1 name, then the commands that open the screen are run before calling
+  shot "14p-$1"; V=$(lum "$OUT/14p-$1.png" 0.05 0.25 0.95 0.55)
+  python3 -c "import sys; sys.exit(0 if $V > 0.6 else 1)" && echo "THEME PROPAGATES TO $1 (LUM $V): PASS" >> "$R" || echo "THEME PROPAGATES TO $1 (LUM $V): FAIL" >> "$R"
+  adb shell input keyevent KEYCODE_HOME; sleep 2
+}
+tap_text "apps"; sleep 3; prop DRAWER
+adb shell input swipe $CX $((H*30/100)) $CX $((H*62/100)) 250; sleep 3; prop CONTROL_CENTRE
+tap_text "find"; sleep 3; adb shell input keyevent KEYCODE_BACK; sleep 1; prop SEARCH
+adb shell input swipe $((W*82/100)) $((H*50/100)) $((W*18/100)) $((H*50/100)) 250; sleep 3; prop WIDGETS
+adb shell am start -n $ACT -a com.crimson.launcher.action.OPEN_PANEL --es panel CUSTOMIZE > /dev/null 2>&1; sleep 3; prop CUSTOMISE
 check "TEXT STILL RENDERED ON LIGHT THEME" "SEARCH OR COMMAND"
 adb shell am kill $PKG; adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 6; shot 14d-white-after-restart
 L2=$(lum "$OUT/14d-white-after-restart.png" 0.05 0.3 0.95 0.6)
@@ -295,7 +385,7 @@ dump; if grep -q 'text="BRIGHTNESS' /tmp/ui.xml && ! grep -q "NEEDS 'MODIFY" /tm
 tap_text "wi-fi"; sleep 3; shot 16c-wifi-panel
 if adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "$PKG"; then echo "WI-FI TILE OPENS ANDROID PANEL: FAIL" >> "$R"; else echo "WI-FI TILE OPENS ANDROID PANEL: PASS" >> "$R"; fi
 adb shell input keyevent KEYCODE_BACK; sleep 2
-cc; tap_text "enable notification"; sleep 2
+cc; tap_text "agree and enable"; sleep 2
 adb shell cmd notification allow_listener $PKG/com.crimson.launcher.notifications.CrimsonNotificationListener; sleep 3
 adb shell "cmd notification post -S bigtext -t 'Bank' otp1 '482913 is your OTP for login'" > /dev/null; sleep 1
 adb shell "cmd notification post -S bigtext -t 'Mega Sale' promo1 'Flat 50 percent off sale today only'" > /dev/null; sleep 1
@@ -325,12 +415,52 @@ check "QS TILE INTENT OPENS CONTROL CENTRE" "Crimson Control Centre"
 adb shell input keyevent KEYCODE_HOME; sleep 2
 # --- v2.1 Phase 4: Lock Screen Studio, Crimson Charge, Edge ---
 panel() { adb shell am start -n $ACT -a com.crimson.launcher.action.OPEN_PANEL --es panel "$1" > /dev/null 2>&1; sleep 3; }
-panel LOCK_STUDIO; check "LOCK SCREEN STUDIO OPENS" "LOCK SCREEN STUDIO"; check "8 CLOCK STYLES" "8 STYLES"; shot 17a-lock-studio
-for st in matrix reactor analog vertical elegant; do tap_exact "$(echo $st | tr a-z A-Z)"; sleep 1; done; shot 17b-lock-elegant
-check "LOCK PREVIEW RENDERS CHOSEN CLOCK" "Clock ELEGANT"
-adb shell input swipe $CX $((H*85/100)) $CX $((H*45/100)) 300; sleep 1; adb shell input swipe $CX $((H*85/100)) $CX $((H*45/100)) 300; sleep 2
-check "NATIVE VS PREVIEW LABELLED" "NATIVE · ANDROID LOCK SCREEN"
-check "COMPANION IS EXPERIMENTAL + OFF BY DEFAULT" "ENABLE COMPANION CLOCK"; shot 17b2-lock-native
+panel LOCK_STUDIO; check "LOCK SCREEN STUDIO OPENS" "LOCK SCREEN STUDIO"; shot 17a-lock-studio
+check "SECTION 1: NATIVE LOCK WALLPAPER" "1 · NATIVE ANDROID LOCK SCREEN WALLPAPER"
+dump; if grep -q 'content-desc="ANDROID LOCK SCREEN wallpaper preview"' /tmp/ui.xml; then echo "LOCK WALLPAPER PREVIEW SHOWS THE CHOSEN PHOTO: PASS" >> "$R"; else echo "LOCK WALLPAPER PREVIEW SHOWS THE CHOSEN PHOTO: FAIL" >> "$R"; fi
+adb logcat -c
+for i in 1 2 3 4; do if has "APPLY TO ANDROID LOCK SCREEN"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*50/100)) 300; sleep 1; done
+tap_text "apply to android lock screen"; sleep 6; shot 17w-lock-applied
+adb logcat -d -s CrimsonWallpaper > "$OUT/wallpaper-log.txt"; adb shell dumpsys wallpaper > "$OUT/dumpsys-wallpaper.txt" 2>&1
+check "LOCK WALLPAPER APPLY REPORTS ANDROID'S RESULT" "Wallpaper result ok"
+LOCKLINE=$(grep -o "set flags=2 -> id=[0-9-]* homeId=[0-9-]* lockId=[0-9-]*" "$OUT/wallpaper-log.txt" | tail -1); echo "METRIC LOCK APPLY: $LOCKLINE" >> "$R"
+LID=$(echo "$LOCKLINE" | sed -n 's/.*-> id=\([0-9-]*\).*/\1/p'); LKID=$(echo "$LOCKLINE" | sed -n 's/.*lockId=\([0-9-]*\).*/\1/p'); HB=$(echo "$LOCKLINE" | sed -n 's/.*homeId=\([0-9-]*\).*/\1/p')
+if [ -n "$LID" ] && [ "$LID" = "$LKID" ] && [ "$HB" != "$LID" ]; then echo "FLAG_LOCK SETS ONLY THE LOCK WALLPAPER (WallpaperManager ids): PASS" >> "$R"; else echo "FLAG_LOCK SETS ONLY THE LOCK WALLPAPER (WallpaperManager ids): FAIL" >> "$R"; fi
+# What Android itself shows on its lock screen afterwards.
+adb shell input keyevent KEYCODE_SLEEP; sleep 3; adb shell input keyevent KEYCODE_WAKEUP; sleep 3; shot 17x-real-android-lock-screen
+python3 - "$OUT/17x-real-android-lock-screen.png" >> "$R" <<'PY'
+import sys
+from PIL import Image
+im=Image.open(sys.argv[1]).convert('RGB'); w,h=im.size
+px=list(im.crop((int(w*0.05),int(h*0.35),int(w*0.95),int(h*0.6))).getdata())
+teal=sum(1 for r,g,b in px if g>r+20 and b>r+20)
+print("ANDROID'S OWN LOCK SCREEN SHOWS THE APPLIED PHOTO:", "PASS" if teal > len(px)*0.25 else "FAIL", f"({teal}/{len(px)} teal px)")
+PY
+adb shell wm dismiss-keyguard; adb shell input keyevent 82; sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 2
+# Home wallpaper is independent: apply a home crop, lock id must stay.
+adb logcat -c
+adb shell am start -n $ACT -a com.crimson.launcher.action.OPEN_PANEL --es panel CUSTOMIZE > /dev/null 2>&1; sleep 3
+tap_text "customise card wallpapers"; sleep 3
+for i in 1 2 3 4; do if has "APPLY TO ANDROID HOME SCREEN"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*50/100)) 300; sleep 1; done
+tap_text "apply to android home screen"; sleep 6; adb logcat -d -s CrimsonWallpaper >> "$OUT/wallpaper-log.txt"
+HOMELINE=$(grep -o "set flags=1 -> id=[0-9-]* homeId=[0-9-]* lockId=[0-9-]*" "$OUT/wallpaper-log.txt" | tail -1); echo "METRIC HOME APPLY: $HOMELINE" >> "$R"
+HL=$(echo "$HOMELINE" | sed -n 's/.*lockId=\([0-9-]*\).*/\1/p'); HID=$(echo "$HOMELINE" | sed -n 's/.*-> id=\([0-9-]*\).*/\1/p'); HH=$(echo "$HOMELINE" | sed -n 's/.*homeId=\([0-9-]*\).*/\1/p')
+if [ -n "$HID" ] && [ "$HID" = "$HH" ] && [ "$HL" = "$LKID" ]; then echo "HOME AND LOCK WALLPAPERS CHANGE INDEPENDENTLY: PASS" >> "$R"; else echo "HOME AND LOCK WALLPAPERS CHANGE INDEPENDENTLY: FAIL" >> "$R"; fi
+shot 17y-home-wallpaper-applied
+# Companion clock (section 2) and native settings shortcuts (section 3).
+panel LOCK_STUDIO
+for i in 1 2 3 4 5 6 7 8; do if has "OPEN COMPANION CLOCK NOW"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*40/100)) 300; sleep 1; done
+check "SECTION 2: COMPANION CLOCK LABELLED EXPERIMENTAL" "2 · CRIMSON COMPANION CLOCK"
+for st in MATRIX REACTOR ANALOG VERTICAL ELEGANT; do tap_exact "$st"; sleep 1; done
+check "COMPANION PREVIEW RENDERS CHOSEN CLOCK" "Clock ELEGANT"; shot 17b-lock-companion
+tap_text "open companion clock now"; sleep 3; shot 17c-companion-open
+if adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "CompanionClockActivity"; then echo "COMPANION CLOCK OPENS FROM ITS BUTTON: PASS" >> "$R"; else echo "COMPANION CLOCK OPENS FROM ITS BUTTON: FAIL" >> "$R"; fi
+adb shell input tap $CX $((H/2)); sleep 2
+for i in 1 2 3 4 5 6; do if has "3 · NATIVE ANDROID LOCK SCREEN SETTINGS"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*40/100)) 300; sleep 1; done
+check "SECTION 3: NATIVE LOCK SCREEN SETTINGS" "3 · NATIVE ANDROID LOCK SCREEN SETTINGS"; shot 17d-lock-native-settings
+tap_text "wallpaper & style"; sleep 3; shot 17e-system-wallpaper-style
+if adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "$PKG/"; then echo "SHORTCUT OPENS THE SYSTEM WALLPAPER & STYLE SCREEN: FAIL" >> "$R"; else echo "SHORTCUT OPENS THE SYSTEM WALLPAPER & STYLE SCREEN: PASS" >> "$R"; fi
+adb shell input keyevent KEYCODE_HOME; sleep 2
 panel CHARGE; check "CRIMSON CHARGE OPENS" "Crimson Charge"; shot 17c-charge
 dump; if grep -q "FULL IN\|NO ESTIMATE\|ON BATTERY\|CHARGING\|FULLY CHARGED" /tmp/ui.xml; then echo "CHARGE STATUS FROM ANDROID: PASS" >> "$R"; else echo "CHARGE STATUS FROM ANDROID: FAIL" >> "$R"; fi
 if adb shell dumpsys power | grep -i "wake lock" -A40 | grep -q "$PKG"; then echo "NO WAKE LOCK HELD ON CHARGE SCREEN: FAIL" >> "$R"; else echo "NO WAKE LOCK HELD ON CHARGE SCREEN: PASS" >> "$R"; fi
@@ -383,6 +513,22 @@ for i in 1 2 3 4 5 6; do if has "PRIVATE · 1"; then break; fi; adb shell input 
 check "CUSTOM CATEGORY + PRIVATE FOLDER PERSIST AFTER PROCESS DEATH" "PRIVATE · 1"; check "CUSTOM CATEGORY PERSISTS" "DAILY"; back
 adb shell settings put global low_power 0; sleep 3; shot 13-after-restart
 
+# --- Lite edition smoke test (separate app id; same device) ---
+if adb install -r "$LITE_APK" >> "$OUT/install.txt" 2>&1; then echo "LITE INSTALL: PASS" >> "$R"; else echo "LITE INSTALL: FAIL" >> "$R"; fi
+LPKG=com.crimson.ai.lite
+adb shell dumpsys package $LPKG | grep -E "permission|granted" > "$OUT/lite-package-permissions.txt"
+if grep -qE "READ_CONTACTS|RECORD_AUDIO|READ_CALENDAR|PACKAGE_USAGE_STATS|READ_MEDIA" "$OUT/lite-package-permissions.txt"; then echo "LITE: NO SENSITIVE PERMISSIONS ON DEVICE: FAIL" >> "$R"; else echo "LITE: NO SENSITIVE PERMISSIONS ON DEVICE: PASS" >> "$R"; fi
+if adb shell cmd notification allow_listener $LPKG/com.crimson.launcher.notifications.CrimsonNotificationListener 2>&1 | grep -qi "error\|unknown\|not"; then echo "LITE: NO NOTIFICATION LISTENER COMPONENT: PASS" >> "$R"; else adb shell dumpsys notification | grep -q "$LPKG" && echo "LITE: NO NOTIFICATION LISTENER COMPONENT: FAIL" >> "$R" || echo "LITE: NO NOTIFICATION LISTENER COMPONENT: PASS" >> "$R"; fi
+adb shell cmd role add-role-holder android.app.role.HOME $LPKG 0 >> "$OUT/install.txt" 2>&1
+adb shell input keyevent KEYCODE_HOME; sleep 6
+check "LITE: HOME RENDERS" "SEARCH OR COMMAND"; shot 30-lite-home
+tap_text "apps"; sleep 3; check "LITE: DRAWER WORKS" "Drawer layout CATEGORIES"; shot 31-lite-drawer
+adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell input swipe $CX $((H*30/100)) $CX $((H*62/100)) 250; sleep 3
+for i in 1 2 3; do if has "PART OF CRIMSON AI FULL"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*30/100)) 400; sleep 2; done
+check "LITE: NOTIFICATION FEATURES HIDDEN WITH AN EXPLANATION" "PART OF CRIMSON AI FULL"; shot 32-lite-control-centre
+adb shell input keyevent KEYCODE_HOME; sleep 2
+adb logcat -d -b crash > "$OUT/crash-log-lite.txt"; if grep -q "$LPKG" "$OUT/crash-log-lite.txt"; then echo "LITE CRASHES: FOUND" >> "$R"; else echo "LITE CRASHES: NONE" >> "$R"; fi
+adb shell cmd role add-role-holder android.app.role.HOME $PKG 0 >> "$OUT/install.txt" 2>&1
 adb logcat -d -b crash > "$OUT/crash-log.txt"
 adb logcat -d | grep -iE "AndroidRuntime|FATAL|ANR in|$PKG" | tail -n 150 > "$OUT/logcat.txt"
 adb shell dumpsys gfxinfo $PKG | head -n 24 > "$OUT/gfxinfo-emulator.txt"

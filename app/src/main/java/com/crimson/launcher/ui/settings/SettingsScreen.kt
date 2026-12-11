@@ -94,6 +94,7 @@ class SettingsActions(
     val openGlyph: () -> Unit,
     val openProfiles: () -> Unit,
     val openPanel: (String) -> Unit = {},
+    val openCustomize: () -> Unit = {},
 )
 
 class SettingsData(
@@ -134,7 +135,7 @@ fun SettingsScreen(
                     Tab.LOOK -> LookTab(settings, u, powerSave, actions)
                     Tab.ICONS -> IconsTab(settings, data, u, actions)
                     Tab.HOME -> HomeTab(settings, data, u, actions)
-                    Tab.DRAWER -> DrawerTab(settings, u)
+                    Tab.DRAWER -> DrawerTab(settings, data.allApps, u)
                     Tab.GESTURES -> GesturesTab(settings, u)
                     Tab.POWER -> PowerTab(settings, data, actions)
                     Tab.AI -> AiTab(settings, data, u)
@@ -150,6 +151,8 @@ fun SettingsScreen(
 private fun LookTab(settings: LauncherSettings, u: ((LauncherSettings) -> LauncherSettings) -> Unit, powerSave: Boolean, actions: SettingsActions) {
     val c = LocalCrimson.current
     Group("VISUAL STYLE") {
+        NeonButton("CUSTOMISE DASHBOARD (ALL SCREENS · PREVIEW · APPLY)", actions.openCustomize, Modifier.fillMaxWidth(), active = true, compact = true)
+        Spacer(Modifier.height(6.dp))
         NeonButton("OPEN THEME STUDIO (PREVIEW · IMPORT · EXPORT)", actions.openThemeStudio, Modifier.fillMaxWidth(), compact = true)
         Spacer(Modifier.height(6.dp))
         NeonButton("LOCK SCREEN STUDIO", { actions.openPanel("LOCK_STUDIO") }, Modifier.fillMaxWidth(), compact = true)
@@ -276,39 +279,8 @@ private fun HomeTab(settings: LauncherSettings, data: SettingsData, u: ((Launche
 }
 
 @Composable
-private fun DrawerTab(settings: LauncherSettings, u: ((LauncherSettings) -> LauncherSettings) -> Unit) {
-    val c = LocalCrimson.current
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val d = settings.drawer
-    fun ud(t: (com.crimson.launcher.domain.DrawerSettings) -> com.crimson.launcher.domain.DrawerSettings) = u { it.copy(drawer = t(it.drawer)) }
-    Group("LAYOUT") {
-        ChoiceRow(com.crimson.launcher.domain.DrawerLayout.entries, d.layout, { it.title }, { v -> ud { it.copy(layout = v) } })
-        Spacer(Modifier.height(8.dp))
-        CText("GRID DENSITY", size = 13.sp, color = c.textDim); Spacer(Modifier.height(6.dp))
-        ChoiceRow(listOf(3, 4, 5, 6), settings.gridColumns, { "$it COLUMNS" }, { n -> u { it.copy(gridColumns = n) } })
-        CrimsonSlider("ICON SPACING", settings.icons.rowSpacingDp.toFloat(), { v -> u { it.copy(icons = it.icons.copy(rowSpacingDp = v.toInt())) } }, range = 2f..16f, display = { "${it.toInt()} DP" })
-        CrimsonSlider("LABEL SIZE", settings.icons.labelSize, { v -> u { it.copy(icons = it.icons.copy(labelSize = v)) } }, range = 9f..15f, display = { "${it.toInt()} SP" })
-        CrimsonSwitch("SHOW LABELS", settings.icons.showLabels, { v -> u { it.copy(icons = it.icons.copy(showLabels = v)) } })
-        CrimsonSwitch("A–Z FAST SCROLL", d.fastScroll, { v -> ud { it.copy(fastScroll = v) } })
-    }
-    Group("BACKGROUND") {
-        ChoiceRow(com.crimson.launcher.domain.DrawerBackground.entries, d.background, { it.title }, { v -> ud { it.copy(background = v) } })
-        CrimsonSlider("OPACITY", d.backgroundAlpha, { v -> ud { it.copy(backgroundAlpha = v) } }, range = 0.5f..1f)
-    }
-    Group("SECTIONS") {
-        CrimsonSwitch("FREQUENTLY USED", d.showFrequent, { v -> ud { it.copy(showFrequent = v) } })
-        CrimsonSwitch("RECENTLY INSTALLED (14 DAYS)", d.showRecentInstalls, { v -> ud { it.copy(showRecentInstalls = v) } })
-        val granted = com.crimson.launcher.launcher.UsageAccess.granted(ctx)
-        CrimsonSwitch("RANK FREQUENT WITH ANDROID USAGE ACCESS", d.useUsageAccess && granted, { v -> if (v && !granted) com.crimson.launcher.launcher.UsageAccess.request(ctx) else ud { it.copy(useUsageAccess = v) } })
-        CText(if (granted) "USAGE ACCESS GRANTED. READ ONLY WHEN THE DRAWER OPENS; NEVER LEAVES THE PHONE." else "OPTIONAL. WITHOUT IT, CRIMSON RANKS BY ITS OWN LAUNCH COUNTS.", size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 2)
-        CrimsonSwitch("SEPARATE WORK PROFILE TAB", d.separateWork, { v -> ud { it.copy(separateWork = v) } })
-    }
-    Group("GESTURES & PRIVACY") {
-        CrimsonSwitch("PULL DOWN AT TOP TO CLOSE", d.swipeDownToClose, { v -> ud { it.copy(swipeDownToClose = v) } })
-        CrimsonSwitch("OPEN KEYBOARD AUTOMATICALLY", d.autoKeyboard, { v -> ud { it.copy(autoKeyboard = v) } })
-        CrimsonSwitch("PRIVATE FOLDER NEEDS BIOMETRIC / SCREEN LOCK", d.privateRequiresAuth, { v -> ud { it.copy(privateRequiresAuth = v) } })
-        CText("PRIVATE FOLDER: ${d.privateApps.size} APPS. IT HIDES APPS INSIDE CRIMSON ONLY — NOT A SYSTEM-LEVEL APP LOCK.", size = 10.sp, color = c.textDim, spacing = 0.6.sp, maxLines = 2)
-    }
+private fun DrawerTab(settings: LauncherSettings, apps: List<AppEntry>, u: ((LauncherSettings) -> LauncherSettings) -> Unit) {
+    Group("APP DRAWER · CHANGES APPLY IMMEDIATELY") { com.crimson.launcher.ui.customize.DrawerEditor(settings, apps, u) }
 }
 
 @Composable
