@@ -132,8 +132,8 @@ openfind; adb shell input text "start%sa%stimer%sfor%s5%sminutes"; sleep 2; chec
 openfind; adb shell input text "call%snick"; sleep 2; tap_exact "CALL NICK"; sleep 3
 check "CONTACT ACTION WITHOUT PERMISSION -> SEARCH SOURCES" "SEARCH SOURCES"
 tap_text "search contacts"; sleep 3; shot 11g-permission-dialog
-if has "Allow"; then echo "PROGRESSIVE PERMISSION DIALOG SHOWN: PASS" >> "$R"; tap_text "allow"; sleep 2; else echo "PROGRESSIVE PERMISSION DIALOG SHOWN: FAIL" >> "$R"; fi
-check "CONTACTS SOURCE ENABLED AFTER GRANT" "SEARCH CONTACTS"
+if has "Allow"; then echo "PROGRESSIVE PERMISSION DIALOG SHOWN: PASS" >> "$R"; tap_exact "Allow"; sleep 2; else echo "PROGRESSIVE PERMISSION DIALOG SHOWN: FAIL" >> "$R"; fi
+if adb shell dumpsys package com.crimson.launcher.dev | grep -q "READ_CONTACTS: granted=true"; then echo "CONTACTS PERMISSION GRANTED VIA PROGRESSIVE FLOW: PASS" >> "$R"; else echo "CONTACTS PERMISSION GRANTED VIA PROGRESSIVE FLOW: FAIL" >> "$R"; fi
 adb shell input keyevent KEYCODE_HOME; sleep 2
 tap_text "cfg"; sleep 2; tap_text "system"; sleep 1; tap_text "backup"; sleep 2; check "BACKUP & RESTORE PANEL" "SAVE BACKUP FILE"; back; sleep 1
 tap_text "look"; sleep 1; tap_text "crimson red"; sleep 1; back; sleep 2
