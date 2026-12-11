@@ -179,6 +179,7 @@ data class ProfileSpec(
     val glyph: Boolean? = null,
     val hiddenCategories: List<AppCategory>? = null,
     val haptics: Boolean? = null,
+    val searchHistory: Boolean? = null,
 )
 
 @Serializable

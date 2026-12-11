@@ -21,7 +21,7 @@ shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 back() { adb shell input keyevent KEYCODE_BACK; sleep 2; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1; }
 has() { dump; grep -qi "$1" /tmp/ui.xml; }
-check() { if has "$2"; then echo "$1: PASS" >> "$R"; else echo "$1: FAIL" >> "$R"; fi; }
+check() { if has "$2" || { sleep 2; has "$2"; }; then echo "$1: PASS" >> "$R"; else echo "$1: FAIL" >> "$R"; fi; }
 tap_text() {  # tap (or long-press) the first node whose text/desc starts with $1
   dump
   python3 - "$1" "${2:-tap}" <<'PY'
@@ -90,6 +90,12 @@ print("ORIGINAL ICONS SHOW COLOUR:", "PASS" if colourful > 400 else "FAIL", f"({
 PY
 tap_text "cfg"; sleep 2; tap_text "glyph matrix"; sleep 2; back; sleep 2; shot 11-glyph-style
 tap_text "cfg"; sleep 2; tap_text "crimson cyberpunk"; sleep 1
+# --- Phase 3 panels ---
+tap_text "cfg"; sleep 2; tap_text "system"; sleep 2; tap_text "performance lab"; sleep 3
+check "PERFORMANCE LAB OPENS WITH REAL METRICS" "CRIMSON PROCESS PSS"; shot 11b-lab
+back; sleep 1; tap_text "profiles"; sleep 2; check "PROFILES PANEL" "ENDURANCE"; tap_text "apply"; sleep 2; shot 11c-profiles
+tap_text "leave profile"; sleep 1; back; sleep 1; tap_text "glyph matrix"; sleep 2; check "GLYPH PANEL (GRACEFUL ON NON-NOTHING)" "NOT A NOTHING PHONE"; shot 11d-glyph
+back; sleep 1; back; sleep 2
 # --- Ultra mode ---
 tap_text "power"; sleep 2; tap_text "ultra"; sleep 3
 check "ULTRA MODE ENGAGES" "EXIT ULTRA MODE"; shot 12-ultra

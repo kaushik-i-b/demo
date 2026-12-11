@@ -27,6 +27,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      # Nothing's Glyph Matrix SDK is licensed, closed source and must not be redistributed, so it is
+      # never committed. It is fetched from Nothing's official repository at a pinned commit and verified.
+      - name: Fetch Nothing Glyph Matrix SDK (pinned, verified)
+        continue-on-error: true
+        run: |
+          mkdir -p app/libs
+          curl -fsSL -o app/libs/glyph-matrix-sdk-2.0.aar \
+            https://raw.githubusercontent.com/Nothing-Developer-Programme/GlyphMatrix-Developer-Kit/999b1143a6bff0dd79db11d21b92c15c56a346b1/glyph-matrix-sdk-2.0.aar
+          if echo "be00ee9cd7115f6b11984c6e31fe98e298fb726940d1555063610685ef3bbf29  app/libs/glyph-matrix-sdk-2.0.aar" | sha256sum -c -; then
+            echo "Glyph SDK verified"
+          else
+            rm -f app/libs/glyph-matrix-sdk-2.0.aar; echo "::warning::Glyph SDK checksum mismatch - building without Glyph"
+          fi
       - name: Validate Gradle configuration
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties

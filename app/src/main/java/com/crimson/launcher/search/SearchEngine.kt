@@ -95,5 +95,8 @@ class SearchEngine(
         return SearchState(q, sections, latencyMs = ms, missingPermissions = missing(s))
     }
 
+    /** Pre-loads the app-shortcut list off the main thread when the search panel opens. */
+    suspend fun warmUp() { if (settings.value.search.shortcuts) runCatching { shortcutsP.search("zz", 1) } }
+
     fun remember(query: String) { if (settings.value.search.history) runCatching { db.addHistory(query) } }
 }

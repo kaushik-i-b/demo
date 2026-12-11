@@ -85,6 +85,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .onEach { b ->
             _batteryHistory.value = (_batteryHistory.value + b.percent / 100f).takeLast(48).toFloatArray()
             evaluateAutoPower(b)
+            evaluateProfileRules(b)
         }
         .stateIn(viewModelScope, visible, null)
     val network: StateFlow<NetworkInfo> = telemetry.network().stateIn(viewModelScope, visible, NetworkInfo.Offline)
@@ -104,6 +105,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .flatMapLatest { ultra -> if (ultra) flowOf(null) else telemetry.storage() }
         .stateIn(viewModelScope, visible, null)
     val device = telemetry.device()
+    fun thermalHeadroom(): Float? = telemetry.thermalHeadroom(10)
 
     val notificationCounts = NotificationState.counts
     val media = NotificationState.media
@@ -223,6 +225,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             if (entering) toast("ULTRA SAVER ON · BATTERY ${b.percent}%")
             else if (s.power.mode == PowerMode.ULTRA && next.power.mode != PowerMode.ULTRA) toast("CHARGING · ${next.power.mode.title} RESTORED")
         }
+    }
+
+    /** Whether decorative animation is currently running (reported by the Activity). */
+    val animating = MutableStateFlow(false)
+
+    // ---------- Profiles ----------
+    fun applyProfile(id: com.crimson.launcher.domain.ProfileId) {
+        updateSettings { com.crimson.launcher.domain.Profiles.apply(it, id) }
+        toast("PROFILE · ${id.title}")
+    }
+    fun clearProfile() = updateSettings { com.crimson.launcher.domain.Profiles.clear(it) }
+
+    /** Local rules (night window / charging), evaluated only while Crimson is visible. */
+    private fun evaluateProfileRules(b: BatteryInfo) {
+        val s = settings.value
+        val want = com.crimson.launcher.domain.Profiles.desired(s, java.time.LocalTime.now().hour, b.charging) ?: return
+        if (want != s.profiles.active) applyProfile(want)
     }
 
     fun goHome() { _homeEvents.tryEmit(Unit) }

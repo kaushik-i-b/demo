@@ -21,6 +21,7 @@ class WidgetHostManager(private val context: Context) {
     val manager: AppWidgetManager = AppWidgetManager.getInstance(context)
     val host = AppWidgetHost(context, HOST_ID)
     private var listening = false
+    val isListening: Boolean get() = listening
 
     /** Widget waiting for bind/configure result. */
     data class Pending(val appWidgetId: Int, val provider: ComponentName, val page: Int)

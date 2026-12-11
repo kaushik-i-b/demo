@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
 
     /** High refresh only while something animates; otherwise the display may idle at its low rate. */
     private fun setHighRefresh(animating: Boolean) {
+        vm.animating.value = animating
         if (highRefreshModeId == 0) return
         runCatching {
             val attrs = window.attributes

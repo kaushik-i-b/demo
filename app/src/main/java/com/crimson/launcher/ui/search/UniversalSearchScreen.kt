@@ -190,6 +190,7 @@ private fun glyphFor(k: ResultKind) = when (k) {
     ResultKind.CALENDAR -> "▦"; ResultKind.DOCUMENT -> "DOC"; ResultKind.MEDIA -> "IMG"; ResultKind.HISTORY -> "↺"; ResultKind.APP -> "APP"
 }
 
+@android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")
 @Composable
 private fun MediaThumb(p: Payload.Media) {
     val ctx = LocalContext.current

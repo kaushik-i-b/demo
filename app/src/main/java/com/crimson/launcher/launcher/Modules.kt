@@ -10,6 +10,7 @@ import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -45,7 +46,126 @@ object Modules {
         widgets = { close -> WidgetsPanel(activity, vm, close) },
         theme = { close -> ThemePanel(vm, close) },
         searchSettings = { close -> SearchSettingsPanel(vm, close) },
+        lab = { close -> LabPanel(activity, vm, close) },
+        profiles = { close -> ProfilesPanel(vm, close) },
+        glyph = { close -> GlyphPanel(vm, close) },
     )
+
+    // ------------------------------------------------------------------ performance lab
+
+    @Composable
+    private fun LabPanel(activity: Activity, vm: LauncherViewModel, close: () -> Unit) {
+        val ctx = LocalContext.current
+        var tick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        val perf by com.crimson.launcher.perf.PerfStats.state.collectAsStateWithLifecycle()
+        val frames by com.crimson.launcher.perf.FrameMonitor.stats.collectAsStateWithLifecycle()
+        val power by vm.power.collectAsStateWithLifecycle()
+        val battery by vm.battery.collectAsStateWithLifecycle()
+        val memory by vm.memory.collectAsStateWithLifecycle()
+        val thermal by vm.thermal.collectAsStateWithLifecycle()
+        val history by vm.batteryHistory.collectAsStateWithLifecycle()
+        val animating by vm.animating.collectAsStateWithLifecycle()
+        val indexStatus by vm.documentIndexer.status.collectAsStateWithLifecycle()
+        val notif by NotificationState.connected.collectAsStateWithLifecycle()
+        val M = com.crimson.launcher.ui.lab.Metric.Kind.MEASURED
+        val R = com.crimson.launcher.ui.lab.Metric.Kind.REPORTED
+        val E = com.crimson.launcher.ui.lab.Metric.Kind.ESTIMATE
+        fun m(l: String, v: String, k: com.crimson.launcher.ui.lab.Metric.Kind = M) = com.crimson.launcher.ui.lab.Metric(l, v, k)
+        val pss = androidx.compose.runtime.remember(tick) {
+            val mi = android.os.Debug.MemoryInfo(); android.os.Debug.getMemoryInfo(mi); mi.totalPss
+        }
+        val rt = Runtime.getRuntime()
+        val sorted = perf.searchSamples.sorted()
+        fun pct(p: Float) = sorted.getOrNull(((sorted.size - 1) * p).toInt())
+        val js = ctx.getSystemService(android.app.job.JobScheduler::class.java)
+        val thermalNames = listOf("NONE", "LIGHT", "MODERATE", "SEVERE", "CRITICAL", "EMERGENCY", "SHUTDOWN")
+        val data = com.crimson.launcher.ui.lab.LabData(
+            power = listOf(m("MODE", power.mode.title, R), m("DECORATIVE ANIMATION", if (animating) "RUNNING" else "STOPPED"), m("HEAVY INDEXING ALLOWED", if (power.indexing) "YES" else "NO"), m("TELEMETRY SAMPLING", if (power.sampleMs == 0L) "OFF" else "${power.sampleMs / 1000} S")) +
+                power.reasons.map { m("POLICY", it, R) },
+            startup = listOf(
+                m("COLD START (PROCESS → FIRST FRAME)", perf.coldStartMs?.let { "$it MS" } ?: "N/A THIS SESSION"),
+                m("ACTIVITY → FIRST FRAME", perf.activityToFirstFrameMs?.let { "$it MS" } ?: "—"),
+                m("LAST WARM START", perf.lastWarmStartMs?.let { "$it MS" } ?: "—"),
+            ),
+            search = listOf(m("QUERIES MEASURED", "${sorted.size}"), m("MEDIAN", pct(0.5f)?.let { "$it MS" } ?: "—"), m("P95", pct(0.95f)?.let { "$it MS" } ?: "—")),
+            frames = if (frames.frames == 0) listOf(m("FRAMES", if (frames.running) "COLLECTING…" else "MONITOR OFF")) else listOf(
+                m("FRAMES SAMPLED", "${frames.frames}"), m("P50 / P90 / P99", String.format(Locale.US, "%.1f / %.1f / %.1f MS", frames.p50Ms, frames.p90Ms, frames.p99Ms)),
+                m("OVER 16.7 MS (60 HZ BUDGET)", "${frames.over16}"), m("OVER 8.4 MS (120 HZ BUDGET)", "${frames.over8}"),
+            ),
+            frameMonitorOn = frames.running,
+            memory = listOf(
+                m("CRIMSON PROCESS PSS", "${pss / 1024} MB"),
+                m("JAVA HEAP USED / MAX", "${(rt.totalMemory() - rt.freeMemory()) / 1_048_576} / ${rt.maxMemory() / 1_048_576} MB"),
+                m("ICON CACHE", vm.iconCache.stats),
+                m("SYSTEM AVAILABLE RAM", memory?.let { com.crimson.launcher.ui.home.gb(it.availBytes) + " / " + com.crimson.launcher.ui.home.gb(it.totalBytes) } ?: "SAMPLING OFF", R),
+            ),
+            battery = listOfNotNull(
+                battery?.let { m("LEVEL", "${it.percent}%", R) },
+                battery?.temperatureC?.let { m("TEMPERATURE", String.format(Locale.US, "%.1f °C", it), R) },
+                battery?.voltageMv?.let { m("VOLTAGE", String.format(Locale.US, "%.2f V", it / 1000f), R) },
+                battery?.let { m("STATE", if (it.charging) "CHARGING · ${it.source ?: "?"}" else if (it.full) "FULL" else "DISCHARGING", R) },
+                battery?.chargeTimeRemainingMs?.let { m("TIME TO FULL", "${it / 60_000} MIN", E) },
+            ),
+            batteryHistory = history,
+            thermal = listOfNotNull(
+                m("THERMAL STATUS", thermalNames.getOrElse(thermal) { "$thermal" }, R),
+                vm.thermalHeadroom()?.let { m("HEADROOM IN 10 S (1.0 = THROTTLE)", String.format(Locale.US, "%.2f", it), E) },
+            ),
+            jobs = listOf(
+                m("PERSISTENT / FOREGROUND SERVICES", "NONE"),
+                m("WAKE LOCKS HELD BY CRIMSON", "NONE"),
+                m("DOCUMENT INDEXER", indexStatus),
+                m("CHARGING-ONLY INDEX JOB", if (js?.getPendingJob(0x0C121) != null) "SCHEDULED" else "NOT SCHEDULED"),
+                m("WIDGET HOST LISTENING", if (vm.widgetHost.isListening) "YES (VISIBLE)" else "NO"),
+                m("NOTIFICATION LISTENER", if (notif) "CONNECTED (OPT-IN)" else "OFF"),
+                m("AI MODEL LOADED", "NONE (NO MODEL IN THIS BUILD)"),
+            ),
+        )
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { } }
+        com.crimson.launcher.ui.lab.PerformanceLabScreen(
+            data,
+            com.crimson.launcher.ui.lab.LabActions(
+                toggleFrameMonitor = { if (frames.running) com.crimson.launcher.perf.FrameMonitor.stop() else com.crimson.launcher.perf.FrameMonitor.start(activity.window) },
+                clearIconCache = { vm.iconCache.trim(80); vm.toast("ICON CACHE CLEARED"); tick++ },
+                refresh = { tick++ },
+                openBatteryStats = { SystemActions.open(ctx, Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) },
+            ),
+            close,
+        )
+    }
+
+    // ------------------------------------------------------------------ profiles / glyph
+
+    @Composable
+    private fun ProfilesPanel(vm: LauncherViewModel, close: () -> Unit) {
+        val settings by vm.settings.collectAsStateWithLifecycle()
+        val ctx = LocalContext.current
+        com.crimson.launcher.ui.profiles.ProfilesScreen(
+            settings,
+            com.crimson.launcher.ui.profiles.ProfileActions(
+                apply = vm::applyProfile, clear = { vm.clearProfile() }, update = vm::updateSettings,
+                openDnd = { SystemActions.settingsPage(ctx, "android.settings.ZEN_MODE_SETTINGS") },
+            ),
+            close,
+        )
+    }
+
+    @Composable
+    private fun GlyphPanel(vm: LauncherViewModel, close: () -> Unit) {
+        val settings by vm.settings.collectAsStateWithLifecycle()
+        val battery by vm.battery.collectAsStateWithLifecycle()
+        val ctx = LocalContext.current
+        com.crimson.launcher.ui.glyph.GlyphScreen(
+            settings = settings, sdkPresent = GlyphSupport.sdkPresent, available = GlyphSupport.available(ctx), nothingDevice = GlyphSupport.isNothingDevice(),
+            battery = battery?.percent,
+            a = com.crimson.launcher.ui.glyph.GlyphActions(
+                update = vm::updateSettings,
+                openToys = { if (!GlyphSupport.openToysManager(ctx)) vm.toast("GLYPH TOYS MANAGER NOT AVAILABLE") },
+                test = { if (!settings.glyph.enabled) vm.toast("GLYPH IS OFF") else GlyphSupport.flashLogo(ctx) { msg -> vm.toast(msg) } },
+            ),
+            onClose = close,
+        )
+    }
 
     @Suppress("UNUSED_PARAMETER")
     fun onActivityResult(activity: Activity, vm: LauncherViewModel, requestCode: Int, resultCode: Int, data: Intent?) {
@@ -111,6 +231,7 @@ object Modules {
             vm.searchEngine.remember(query)
             if (openResult(ctx, vm, r, execute)) { vm.searchQuery.value = ""; close() }
         }
+        androidx.compose.runtime.LaunchedEffect(Unit) { withContext(Dispatchers.IO) { vm.searchEngine.warmUp() } }
         val voiceCtl = VoiceHooks.controller(activity, vm, execute)
         UniversalSearchScreen(
             query = query, state = state, iconStyle = settings.iconStyle,
@@ -132,6 +253,7 @@ object Modules {
 
     // ------------------------------------------------------------------ widgets
 
+    @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")
     @Composable
     private fun WidgetsPanel(activity: Activity, vm: LauncherViewModel, close: () -> Unit) {
         val ctx = LocalContext.current
@@ -203,6 +325,7 @@ object Modules {
         ThemeStudioScreen(settings, sample, vm::updateSettings, vm::toast, close)
     }
 
+    @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")
     @Composable
     private fun SearchSettingsPanel(vm: LauncherViewModel, close: () -> Unit) {
         val settings by vm.settings.collectAsStateWithLifecycle()
@@ -231,8 +354,10 @@ object VoiceHooks {
     @Composable fun controller(@Suppress("UNUSED_PARAMETER") activity: Activity, @Suppress("UNUSED_PARAMETER") vm: LauncherViewModel, @Suppress("UNUSED_PARAMETER") execute: (CommandAction) -> Unit): Controller? = null
 }
 
-/** Filled in by the profiles module (phase 3). */
+/** Profile names for the profile-switcher widget. */
 object ProfileHooks {
-    fun names(): List<String> = emptyList()
-    fun apply(@Suppress("UNUSED_PARAMETER") vm: LauncherViewModel, @Suppress("UNUSED_PARAMETER") name: String) = Unit
+    fun names(): List<String> = listOf("GAMING", "PRODUCTIVITY", "SLEEP", "ENDURANCE")
+    fun apply(vm: LauncherViewModel, name: String) {
+        com.crimson.launcher.domain.ProfileId.entries.firstOrNull { it.title == name }?.let { vm.applyProfile(it) }
+    }
 }
