@@ -1,5 +1,3 @@
 Performing Streamed Install
 Success
-Error: see logcat for details.
-java.util.concurrent.TimeoutException
 Success
