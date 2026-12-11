@@ -26,6 +26,9 @@ class CrimsonApp : Application() {
     val settingsRepository by lazy { SettingsRepository(this) }
     val telemetryRepository by lazy { TelemetryRepository(this) }
     val flashlight by lazy { Flashlight(this) }
+    val searchDb by lazy { com.crimson.launcher.search.SearchDb(this) }
+    val documentIndexer by lazy { com.crimson.launcher.search.DocumentIndexer(this, searchDb) }
+    val widgetHost by lazy { com.crimson.launcher.widgets.WidgetHostManager(this) }
 
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {

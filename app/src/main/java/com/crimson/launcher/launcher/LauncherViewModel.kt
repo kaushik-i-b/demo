@@ -111,6 +111,24 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private val engine: CommandEngine = CompositeCommandEngine(listOf(LocalCommandEngine()))
 
+    // ---------- Universal search ----------
+    private val searchEngineLazy = lazy { com.crimson.launcher.search.SearchEngine(application, appRepo, container.searchDb, engine, apps, settings) }
+    val searchEngine by searchEngineLazy
+    val searchQuery = MutableStateFlow("")
+    val searchState: StateFlow<com.crimson.launcher.search.SearchState> by lazy {
+        searchEngine.results(searchQuery).stateIn(viewModelScope, visible, com.crimson.launcher.search.SearchState())
+    }
+    val documentIndexer get() = container.documentIndexer
+    fun indexDocumentsNow() {
+        val s = settings.value
+        if (power.value.ultra) { toast("INDEXING IS OFF IN ULTRA"); return }
+        if (s.search.documentTrees.isEmpty()) { toast("ADD A FOLDER FIRST"); return }
+        container.documentIndexer.indexNow(s.search.documentTrees) { searchEngine.invalidate() }
+    }
+
+    // ---------- Widgets ----------
+    val widgetHost get() = container.widgetHost
+
     private val _homeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val homeEvents: SharedFlow<Unit> = _homeEvents.asSharedFlow()
     private val _assistEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -134,6 +152,22 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 }
             }
         }
+        // Native widget placed after bind/configure.
+        viewModelScope.launch {
+            container.widgetHost.placed.collect { p ->
+                if (p != null) {
+                    container.widgetHost.placed.value = null
+                    updateSettings { s -> addSlot(s, p.page, com.crimson.launcher.domain.WidgetSlot(id = "n-${p.appWidgetId}", appWidgetId = p.appWidgetId, provider = p.provider.flattenToString(), spanX = 4, spanY = 2)) }
+                }
+            }
+        }
+        // App changes invalidate search caches; document search keeps its charging-only job scheduled.
+        viewModelScope.launch { appRepo.apps.collect { if (searchEngineLazy.isInitialized()) searchEngine.invalidate() } }
+        viewModelScope.launch {
+            settings.map { it.search.documents && it.search.documentTrees.isNotEmpty() }.distinctUntilChanged().collect { on ->
+                com.crimson.launcher.search.DocumentIndexer.schedule(getApplication(), on)
+            }
+        }
         // Keep the icon cache in sync with the icon pack selection.
         viewModelScope.launch {
             settings.map { it.icons.iconPack to it.appOverrides.mapNotNull { (k, v) -> v.packIcon?.let { k to it } }.toMap() }
@@ -141,6 +175,45 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 .collect { (pack, overrides) -> iconCache.iconPack = pack; iconCache.packOverrides = overrides }
         }
     }
+
+    private fun addSlot(s: LauncherSettings, page: Int, slot: com.crimson.launcher.domain.WidgetSlot): LauncherSettings {
+        val pages = s.widgetPages.toMutableList()
+        while (pages.size <= page) pages += com.crimson.launcher.domain.WidgetPage()
+        pages[page] = pages[page].copy(slots = pages[page].slots + slot)
+        return s.copy(widgetPages = pages)
+    }
+
+    fun addCrimsonWidget(page: Int, type: com.crimson.launcher.domain.CrimsonWidget) {
+        val (w, h) = com.crimson.launcher.ui.widgets.defaultSpan(type)
+        updateSettings { addSlot(it, page, com.crimson.launcher.domain.WidgetSlot(id = "c-" + UUID.randomUUID().toString().take(6), crimson = type, spanX = w, spanY = h)) }
+    }
+
+    fun removeWidget(page: Int, slotId: String) = updateSettings { s ->
+        val pages = s.widgetPages.toMutableList()
+        val p = pages.getOrNull(page) ?: return@updateSettings s
+        p.slots.firstOrNull { it.id == slotId }?.appWidgetId?.let { container.widgetHost.delete(it) }
+        pages[page] = p.copy(slots = p.slots.filter { it.id != slotId })
+        s.copy(widgetPages = pages)
+    }
+
+    fun resizeWidget(page: Int, slotId: String, dx: Int, dy: Int) = updateSettings { s ->
+        s.copy(widgetPages = s.widgetPages.mapIndexed { i, p ->
+            if (i != page) p else p.copy(slots = p.slots.map { if (it.id == slotId) it.copy(spanX = (it.spanX + dx).coerceIn(1, 4), spanY = (it.spanY + dy).coerceIn(1, 6)) else it })
+        })
+    }
+
+    fun moveWidget(page: Int, slotId: String, toIndex: Int) = updateSettings { s ->
+        s.copy(widgetPages = s.widgetPages.mapIndexed { i, p ->
+            if (i != page) p else {
+                val list = p.slots.toMutableList()
+                val from = list.indexOfFirst { it.id == slotId }
+                if (from < 0) p else { val item = list.removeAt(from); list.add(toIndex.coerceIn(0, list.size), item); p.copy(slots = list) }
+            }
+        })
+    }
+
+    fun addWidgetPage() = updateSettings { it.copy(widgetPages = it.widgetPages + com.crimson.launcher.domain.WidgetPage()) }
+    fun removeWidgetPage(i: Int) = updateSettings { s -> if (s.widgetPages.size <= 1 || s.widgetPages.getOrNull(i)?.slots?.isNotEmpty() == true) s else s.copy(widgetPages = s.widgetPages.filterIndexed { idx, _ -> idx != i }) }
 
     private fun evaluateAutoPower(b: BatteryInfo) {
         val s = settings.value
@@ -154,6 +227,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun goHome() { _homeEvents.tryEmit(Unit) }
     fun requestAssist() { _assistEvents.tryEmit(Unit) }
+
+    /** Navigation requests from modules (widgets, search) into the root panel state. */
+    private val _panelEvents = MutableSharedFlow<String>(extraBufferCapacity = 2, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val panelEvents: SharedFlow<String> = _panelEvents.asSharedFlow()
+    fun requestPanel(name: String) { _panelEvents.tryEmit(name) }
+    fun requestSearch() = requestPanel("COMMAND")
     fun toast(msg: String) { _messages.tryEmit(msg) }
 
     fun suggest(input: String): List<CommandSuggestion> = engine.suggest(input, CommandContext(apps.value))

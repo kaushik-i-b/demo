@@ -42,6 +42,16 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        Modules.onStart(vm)
+    }
+
+    override fun onStop() {
+        Modules.onStop(vm)
+        super.onStop()
+    }
+
     override fun onRestart() {
         super.onRestart()
         PerfStats.markWarmStart(window.decorView, SystemClock.uptimeMillis())

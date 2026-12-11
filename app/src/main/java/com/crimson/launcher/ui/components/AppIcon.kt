@@ -87,6 +87,7 @@ private fun shapeFor(s: IconSettings, size: Dp): Shape? = when (s.shape) {
     IconShape.NONE -> null
 }
 
+@android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // assigned unconditionally; lint false positive
 @Composable
 fun AppIcon(app: AppEntry, style: IconStyle, size: Dp, modifier: Modifier = Modifier) {
     val cache = LocalIconCache.current

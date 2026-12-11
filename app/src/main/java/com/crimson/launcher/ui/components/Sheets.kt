@@ -98,6 +98,7 @@ class AppMenuActions(
 
 private enum class MenuPage { MAIN, RENAME, FOLDER, ICON }
 
+@android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // assigned unconditionally; lint false positive
 @Composable
 fun AppActionSheet(app: AppEntry, style: IconStyle, state: AppMenuState, a: AppMenuActions) {
     val c = LocalCrimson.current

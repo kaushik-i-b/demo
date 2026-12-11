@@ -152,6 +152,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
 
     LaunchedEffect(Unit) { vm.homeEvents.collect { goHome() } }
     LaunchedEffect(Unit) { vm.assistEvents.collect { menuKey = null; customizeOpen = false; commandVoice = true; panel = Panel.COMMAND } }
+    LaunchedEffect(Unit) { vm.panelEvents.collect { name -> panel = runCatching { Panel.valueOf(name) }.getOrDefault(Panel.HOME) } }
     LaunchedEffect(Unit) { vm.messages.collectLatest { toast = it; delay(2600); toast = null } }
     LaunchedEffect(settings.wallpaper) { host.onWallpaperMode(settings.wallpaper == WallpaperMode.SYSTEM) }
 
@@ -162,6 +163,8 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
     val animating = bgAnimate || hudAnimate
     LaunchedEffect(animating) { host.onAnimatingChanged(animating) }
     val clock = rememberAnimationClock(animating)
+    // Entering Ultra (manually, by tile or automatically) always lands on the Ultra home.
+    LaunchedEffect(ultra) { if (ultra) goHome() }
 
     fun launch(app: AppEntry) { vm.launch(app); keyboard?.hide() }
 
@@ -172,7 +175,11 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
             CommandAction.ShowBattery, CommandAction.OpenDashboard -> panel = Panel.DASHBOARD
             CommandAction.OpenLauncherSettings -> panel = Panel.SETTINGS
             CommandAction.OpenDrawer -> { drawerQuery = ""; drawerCategory = null; panel = Panel.DRAWER }
-            else -> { vm.runSystemAction(action); goHome() }
+            is CommandAction.OpenPanel -> when (action.panel) {
+                "ULTRA" -> { vm.toggleUltra(); goHome() }
+                else -> panel = runCatching { Panel.valueOf(action.panel) }.getOrDefault(Panel.HOME)
+            }
+            else -> { if (!vm.runSystemAction(action)) vm.toast("NOT AVAILABLE"); goHome() }
         }
     }
 

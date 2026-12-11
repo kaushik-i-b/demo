@@ -53,11 +53,15 @@ for attempt in 1 2; do
   if has "APPLICATIONS"; then echo "SWIPE UP -> DRAWER (attempt $attempt): PASS" >> "$R"; shot 03-drawer; back; break; else echo "SWIPE UP -> DRAWER (attempt $attempt): FAIL" >> "$R"; fi
 done
 adb shell input swipe $CX $((H*30/100)) $CX $((H*62/100)) 250; sleep 3
-check "SWIPE DOWN -> COMMAND" "OFFLINE ENGINE"
+check "SWIPE DOWN -> SEARCH" "OFFLINE · ON-DEVICE"
 adb shell input text "open%scalc"; sleep 2; check "COMMAND SUGGESTS CALCULATOR" "OPEN CALCULATOR"; shot 04-command
+for i in $(seq 1 12); do adb shell input keyevent KEYCODE_DEL; done
+adb shell input text "wifi"; sleep 2; check "SEARCH FINDS SETTINGS PAGE" "Wi-Fi"; shot 04b-search-wifi
+for i in $(seq 1 6); do adb shell input keyevent KEYCODE_DEL; done
+adb shell input text "chrom"; sleep 2; check "SEARCH FINDS APP (FUZZY PREFIX)" "Chrome"
 back; back
 adb shell input swipe $((W*82/100)) $((H*50/100)) $((W*18/100)) $((H*50/100)) 250; sleep 3
-check "SWIPE LEFT -> WIDGETS/DASHBOARD" "WIDGETS\|SYSTEM TELEMETRY"; shot 05-swipe-left
+check "SWIPE LEFT -> WIDGETS" "WIDGETS"; check "CRIMSON WIDGETS RENDER" "SYSTEM STATUS"; shot 05-widgets
 back
 adb shell input swipe $((W*18/100)) $((H*50/100)) $((W*82/100)) $((H*50/100)) 250; sleep 3
 check "SWIPE RIGHT -> FAVOURITES" "FAVOURITES"
@@ -67,7 +71,7 @@ adb shell input swipe $CX $((H*14/100)) $CX $((H*14/100)) 1300; sleep 2
 check "LONG-PRESS EMPTY -> CUSTOMIZE" "CUSTOMIZE"; shot 06-customize
 back
 adb shell "input tap $CX $((H*14/100)) & sleep 0.12; input tap $CX $((H*14/100))"; sleep 3
-check "DOUBLE TAP -> AI ASSISTANT (CHATGPT ABSENT -> LOCAL)" "OFFLINE ENGINE"
+check "DOUBLE TAP -> AI ASSISTANT (CHATGPT ABSENT -> LOCAL)" "OFFLINE · ON-DEVICE"
 back; back
 tap_text "apps"; sleep 2
 tap_text "settings" long; check "LONG-PRESS APP -> MENU" "PIN TO HOME"; shot 07-app-menu

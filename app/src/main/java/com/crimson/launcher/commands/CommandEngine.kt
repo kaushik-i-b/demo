@@ -14,6 +14,8 @@ sealed interface CommandAction {
     data object ShowBattery : CommandAction
     data object OpenDashboard : CommandAction
     data object OpenDrawer : CommandAction
+    /** Navigate to a Crimson panel by name (SETTINGS, LAB, THEME, WIDGETS, …). */
+    data class OpenPanel(val panel: String) : CommandAction
 }
 
 data class CommandSuggestion(
