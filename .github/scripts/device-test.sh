@@ -115,18 +115,23 @@ tap_text "category folders"; sleep 2; tap_text "□ one-handed"; sleep 2; check 
 tap_text "one-handed"; sleep 2; tap_text "□ smart categories"; sleep 2
 tap_exact "EDIT"; sleep 2; check "CATEGORY EDIT MODE" "+ NEW CATEGORY"
 tap_text "+ new category"; sleep 2; tap_edit -1; adb shell input text "daily"; sleep 1; shot 03f1-new-category-sheet; adb shell input keyevent KEYCODE_ENTER; sleep 2
-check "CUSTOM CATEGORY CREATED" "DAILY"; shot 03f-drawer-edit
-tap_exact "DONE"; sleep 1
-tap_text "search apps"; adb shell input text "chrom"; sleep 2
-tap_text "chrome" long; tap_text "category:"; sleep 1; tap_text "□ daily"; sleep 2; shot 03g0-category-menu
+tap_exact "DONE"; sleep 1; adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 2
+# Assign Maps (visible in TRAVEL) to the new category through the app menu; custom categories are listed first.
+tap_text "maps" long; tap_text "category:"; sleep 2; shot 03g0-category-menu
+check "CUSTOM CATEGORY CREATED (LISTED IN MOVE MENU)" "□ DAILY"
+tap_text "□ daily"; sleep 2
 if has "AUTOMATIC (CRIMSON"; then back; fi
-tap_text "chrome" long; check "USER CATEGORY OVERRIDE APPLIED" "CATEGORY: DAILY (YOURS)"; shot 03g-override
+tap_text "maps" long; check "USER CATEGORY OVERRIDE APPLIED" "CATEGORY: DAILY (YOURS)"; shot 03g-override
 tap_text "move to private folder"; sleep 2; if has "PIN TO HOME"; then back; fi
-check "PRIVATE APP HIDDEN FROM DRAWER SEARCH" "NO MATCHING APPS"
-tap_text "✕"; sleep 1; check "PRIVATE FOLDER LOCKED SECTION" "PRIVATE · 1"
-tap_text "unlock"; sleep 2; shot 03h-private-needs-lock
-if adb shell dumpsys activity activities | grep -m1 "topResumedActivity" | grep -q "$PKG"; then echo "PRIVATE UNLOCK REFUSED WITHOUT SCREEN LOCK (NO BYPASS): PASS" >> "$R"; else echo "PRIVATE UNLOCK REFUSED WITHOUT SCREEN LOCK (NO BYPASS): CHECK" >> "$R"; fi
-check "PRIVATE APPS STAY HIDDEN AFTER FAILED UNLOCK" "UNLOCK"
+tap_text "search apps"; adb shell input text "maps"; sleep 2
+check "PRIVATE APP HIDDEN FROM DRAWER SEARCH" "NO MATCHING APPS"; shot 03g2-private-hidden
+adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 2
+for i in 1 2 3 4 5 6; do if has "PRIVATE · 1"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*30/100)) 300; sleep 1; done
+check "PRIVATE FOLDER LOCKED SECTION" "PRIVATE · 1"
+check "CUSTOM CATEGORY SECTION IN DRAWER" "DAILY"
+tap_exact "UNLOCK"; sleep 3; shot 03h-private-needs-lock
+dump; if grep -q 'text="UNLOCK"' /tmp/ui.xml && ! grep -q 'text="LOCK"' /tmp/ui.xml; then echo "PRIVATE UNLOCK REFUSED WITHOUT SCREEN LOCK (NO BYPASS): PASS" >> "$R"; else echo "PRIVATE UNLOCK REFUSED WITHOUT SCREEN LOCK (NO BYPASS): FAIL" >> "$R"; fi
+adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 2
 tap_text "search apps"; adb shell input text "sett"; sleep 2
 tap_text "settings" long; check "LONG-PRESS APP -> MENU" "PIN TO HOME"; shot 07-app-menu
 tap_text "pin to home"; sleep 2; back
@@ -371,7 +376,9 @@ check "ULTRA EXIT RESTORES HOME" "SEARCH OR COMMAND"
 adb shell am kill $PKG; adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 6
 check "FAVOURITE PERSISTS AFTER PROCESS DEATH" "PINNED"
 if grep -q 'text="Settings"' /tmp/ui.xml; then echo "PINNED APP STILL PRESENT: PASS" >> "$R"; else echo "PINNED APP STILL PRESENT: FAIL" >> "$R"; fi
-tap_text "apps"; sleep 2; check "CUSTOM CATEGORY + PRIVATE FOLDER PERSIST AFTER PROCESS DEATH" "PRIVATE · 1"; check "CUSTOM CATEGORY PERSISTS" "DAILY"; back
+tap_text "apps"; sleep 2
+for i in 1 2 3 4 5 6; do if has "PRIVATE · 1"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*30/100)) 300; sleep 1; done
+check "CUSTOM CATEGORY + PRIVATE FOLDER PERSIST AFTER PROCESS DEATH" "PRIVATE · 1"; check "CUSTOM CATEGORY PERSISTS" "DAILY"; back
 adb shell settings put global low_power 0; sleep 3; shot 13-after-restart
 
 adb logcat -d -b crash > "$OUT/crash-log.txt"
