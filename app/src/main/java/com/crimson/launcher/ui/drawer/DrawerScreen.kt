@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -557,7 +558,7 @@ private fun FastScrollRail(letters: List<Char>, state: Any, indexOf: (Char) -> I
             .onGloballyPositioned { height = it.size.height }
             .semantics { contentDescription = "Alphabet fast scroll" }
             .pointerInput(letters) { detectDragGestures(onDragStart = { jump(it.y) }, onDragEnd = { active = null }) { ch, _ -> ch.consume(); jump(ch.position.y) } }
-            .pointerInput(letters) { androidx.compose.foundation.gestures.detectTapGestures { jump(it.y); active = null } },
+            .pointerInput(letters) { detectTapGestures { jump(it.y); active = null } },
         verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         letters.forEach { ch -> CText(ch.toString(), size = 10.sp, color = if (ch == active) c.accent else c.textDim, family = CrimsonFonts.dots, weight = FontWeight.Black) }
