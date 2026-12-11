@@ -27,53 +27,52 @@ Daemon will be stopped at the end of the build
 > Task :app:processDebugManifest
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebug
-> Task :app:processDebugManifestForPackage
 > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
 > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
-> Task :app:desugarDebugFileDependencies
 > Task :app:compressDebugAssets
-> Task :app:processDebugResources
-> Task :app:checkDebugDuplicateClasses
-> Task :app:compileDebugKotlin
-> Task :app:mergeExtDexDebug
+> Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugJniLibFolders
-> Task :app:mergeLibDexDebug
+> Task :app:checkDebugDuplicateClasses
+> Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugNativeLibs
+> Task :app:processDebugResources
+> Task :app:mergeExtDexDebug
+> Task :app:mergeLibDexDebug
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so.
+
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:preDevBuild UP-TO-DATE
 > Task :app:mergeDevJniLibFolders
-
-> Task :app:stripDebugDebugSymbols
-Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so.
-
 > Task :app:mergeDevNativeLibs
 > Task :app:buildKotlinToolingMetadata
+> Task :app:generateDevBuildConfig
 
 > Task :app:stripDevDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so.
 
 > Task :app:checkDevDuplicateClasses
-> Task :app:generateDevBuildConfig
-> Task :app:extractDevNativeSymbolTables
-> Task :app:mergeDevNativeDebugMetadata NO-SOURCE
 > Task :app:checkDevAarMetadata
 > Task :app:generateDevResValues
+> Task :app:extractDevNativeSymbolTables
 > Task :app:mapDevSourceSetPaths
+> Task :app:mergeDevNativeDebugMetadata NO-SOURCE
 > Task :app:generateDevResources
 > Task :app:packageDevResources
-> Task :app:parseDevLocalResources
 > Task :app:createDevCompatibleScreenManifests
+> Task :app:parseDevLocalResources
 > Task :app:extractDeepLinksDev FROM-CACHE
 > Task :app:processDevMainManifest
 > Task :app:processDevManifest
-> Task :app:processDevManifestForPackage
 > Task :app:javaPreCompileDev FROM-CACHE
+> Task :app:processDevManifestForPackage
 > Task :app:mergeDevArtProfile
 > Task :app:extractProguardFiles
 > Task :app:mergeDevResources
@@ -83,41 +82,42 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:generateDevAssets UP-TO-DATE
 > Task :app:mergeDevAssets
 > Task :app:compressDevAssets
-> Task :app:processDevResources
 > Task :app:extractDevVersionControlInfo
-> Task :app:optimizeDevResources
 > Task :app:collectDevDependencies
 > Task :app:sdkDevDependencyData
 > Task :app:validateSigningDev
 > Task :app:writeDevAppMetadata
 > Task :app:writeDevSigningConfigVersions
+> Task :app:processDevResources
+> Task :app:optimizeDevResources
+> Task :app:compileDebugKotlin
 > Task :app:compileDevKotlin
+> Task :app:compileDevJavaWithJavac
 > Task :app:compileDebugJavaWithJavac
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:processDebugJavaRes
 > Task :app:bundleDebugClassesToRuntimeJar
-> Task :app:bundleDebugClassesToCompileJar
-> Task :app:dexBuilderDebug
-> Task :app:mergeDebugGlobalSynthetics
 > Task :app:compileDebugUnitTestKotlin
-> Task :app:compileDevJavaWithJavac
+> Task :app:dexBuilderDebug
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
-> Task :app:mergeDebugJavaResource
-> Task :app:mergeProjectDexDebug
 > Task :app:testDebugUnitTest
+> Task :app:mergeDebugGlobalSynthetics
 > Task :app:mergeDevGeneratedProguardFiles
 > Task :app:processDevJavaRes
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:mergeDevJavaResource
+> Task :app:expandDevArtProfileWildcards
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-> Task :app:mergeDevJavaResource
-> Task :app:expandDevArtProfileWildcards
 > Task :app:minifyDevWithR8
 > Task :app:compileDevArtProfile
 > Task :app:packageDev
 > Task :app:createDevApkListingFileRedirect
 > Task :app:assembleDev
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1796950934224.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1796952092194.json
 
-BUILD SUCCESSFUL in 3m 22s
+BUILD SUCCESSFUL in 3m 35s
 87 actionable tasks: 84 executed, 3 from cache
