@@ -25,25 +25,25 @@ Daemon will be stopped at the end of the build
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :app:javaPreCompileDebug
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest FROM-CACHE
 > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
 > Task :app:mergeDebugShaders
-> Task :app:javaPreCompileDebugUnitTest
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
-> Task :app:javaPreCompileDebug
 > Task :app:mergeDebugAssets
 > Task :app:compressDebugAssets
-> Task :app:processDebugManifestForPackage
+> Task :app:processDebugResources
 > Task :app:checkDebugDuplicateClasses
+> Task :app:desugarDebugFileDependencies
+> Task :app:compileDebugKotlin
+> Task :app:mergeExtDexDebug
 > Task :app:mergeDebugJniLibFolders
 > Task :app:mergeLibDexDebug
 > Task :app:mergeDebugNativeLibs
-> Task :app:desugarDebugFileDependencies
-> Task :app:processDebugResources
 > Task :app:validateSigningDebug
-> Task :app:compileDebugKotlin
-> Task :app:mergeExtDexDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:preDevBuild UP-TO-DATE
@@ -73,17 +73,17 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:processDevMainManifest
 > Task :app:processDevManifest
 > Task :app:processDevManifestForPackage
-> Task :app:mergeDevResources
 > Task :app:javaPreCompileDev FROM-CACHE
 > Task :app:mergeDevArtProfile
 > Task :app:extractProguardFiles
+> Task :app:mergeDevResources
 > Task :app:mergeDevStartupProfile
 > Task :app:mergeDevShaders
 > Task :app:compileDevShaders NO-SOURCE
 > Task :app:generateDevAssets UP-TO-DATE
 > Task :app:mergeDevAssets
-> Task :app:processDevResources
 > Task :app:compressDevAssets
+> Task :app:processDevResources
 > Task :app:extractDevVersionControlInfo
 > Task :app:optimizeDevResources
 > Task :app:collectDevDependencies
@@ -94,13 +94,13 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:compileDevKotlin
 > Task :app:compileDebugJavaWithJavac
 > Task :app:processDebugJavaRes
-> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:dexBuilderDebug
 > Task :app:mergeDebugGlobalSynthetics
 > Task :app:compileDebugUnitTestKotlin
-> Task :app:mergeDebugJavaResource
 > Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
 > Task :app:compileDevJavaWithJavac
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
@@ -117,7 +117,7 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:packageDev
 > Task :app:createDevApkListingFileRedirect
 > Task :app:assembleDev
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796956044687.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796957007737.json
 
-BUILD SUCCESSFUL in 2m 57s
-87 actionable tasks: 85 executed, 2 from cache
+BUILD SUCCESSFUL in 3m 46s
+87 actionable tasks: 84 executed, 3 from cache
