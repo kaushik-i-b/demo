@@ -319,16 +319,16 @@ private fun LazyGridScope.extras(data: DrawerData, settings: LauncherSettings, s
 
 private fun LazyGridScope.privateSection(data: DrawerData, settings: LauncherSettings, size: androidx.compose.ui.unit.Dp, a: DrawerActions) {
     if (settings.drawer.privateApps.isEmpty()) return
-    item(key = "private_hdr", span = { GridItemSpan(maxLineSpan) }) { PrivateHeader(data, a) }
+    item(key = "private_hdr", span = { GridItemSpan(maxLineSpan) }) { PrivateHeader(data, settings.drawer.privateApps.size, a) }
     if (data.privateUnlocked) appItems(data.privateApps, "p_", settings, size, a)
 }
 
 @Composable
-private fun PrivateHeader(data: DrawerData, a: DrawerActions) {
+private fun PrivateHeader(data: DrawerData, count: Int, a: DrawerActions) {
     val c = LocalCrimson.current
     Column(Modifier.padding(top = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CText("PRIVATE · ${data.privateApps.size}", Modifier.weight(1f), size = 13.sp, color = c.accent, family = CrimsonFonts.orbitron, weight = FontWeight.Bold, spacing = 2.sp)
+            CText("PRIVATE · $count", Modifier.weight(1f), size = 13.sp, color = c.accent, family = CrimsonFonts.orbitron, weight = FontWeight.Bold, spacing = 2.sp)
             if (data.privateUnlocked) NeonButton("LOCK", a.lockPrivate, compact = true) else NeonButton("UNLOCK", a.unlockPrivate, active = true, compact = true)
         }
         CText("HIDES APPS INSIDE CRIMSON ONLY — NOT A SYSTEM APP LOCK. THE APPS STILL APPEAR IN ANDROID SETTINGS.", size = 9.sp, color = c.textDim, spacing = 0.5.sp, maxLines = 2)

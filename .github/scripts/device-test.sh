@@ -127,7 +127,7 @@ heads=[n for n in root.iter('node') if rid(n)=='drawer_header']
 folds=[n for n in root.iter('node') if rid(n)=='drawer_folder']
 chips=[n for n in root.iter('node') if rid(n)=='drawer_chips']
 def xs(ns): return len({round(b(n)[0]/20) for n in ns})
-labeled=sum(1 for n in apps if (n.get('text') or '').strip())
+labeled=sum(1 for n in apps if any((d.get('text') or '').strip() for d in n.iter('node')))
 m=dict(layout=layout,apps=len(apps),app_cols=xs(apps),labeled=labeled,rows=len(rows),row_cols=xs(rows),headers=len(heads),folders=len(folds),folder_cols=xs(folds),chips=len(chips))
 ok={'GRID': m['apps']>=8 and m['app_cols']>=3 and m['headers']==0 and m['rows']==0 and m['folders']==0 and m['labeled']>0,
     'LIST': m['rows']>=5 and m['row_cols']==1 and m['apps']==0,
@@ -258,7 +258,7 @@ openfind; adb shell input text "call%snick"; sleep 2; tap_exact "CALL NICK"; sle
 check "CONTACT ACTION WITHOUT PERMISSION -> SEARCH SOURCES" "SEARCH SOURCES"
 tap_text "search contacts"; sleep 3; shot 11g-permission-dialog
 if has "Allow"; then echo "PROGRESSIVE PERMISSION DIALOG SHOWN: PASS" >> "$R"; tap_exact "Allow"; sleep 2; else echo "PROGRESSIVE PERMISSION DIALOG SHOWN: FAIL" >> "$R"; fi
-if adb shell dumpsys package com.crimson.launcher.dev | grep -q "READ_CONTACTS: granted=true"; then echo "CONTACTS PERMISSION GRANTED VIA PROGRESSIVE FLOW: PASS" >> "$R"; else echo "CONTACTS PERMISSION GRANTED VIA PROGRESSIVE FLOW: FAIL" >> "$R"; fi
+if adb shell dumpsys package $PKG | grep -q "READ_CONTACTS: granted=true"; then echo "CONTACTS PERMISSION GRANTED VIA PROGRESSIVE FLOW: PASS" >> "$R"; else echo "CONTACTS PERMISSION GRANTED VIA PROGRESSIVE FLOW: FAIL" >> "$R"; fi
 adb shell input keyevent KEYCODE_HOME; sleep 2
 tap_text "cfg"; sleep 2; tap_text "system"; sleep 1; tap_text "backup"; sleep 2; check "BACKUP & RESTORE PANEL" "SAVE BACKUP FILE"; back; sleep 1
 tap_text "look"; sleep 1; tap_text "crimson red"; sleep 1; back; sleep 2
@@ -385,7 +385,8 @@ dump; if grep -q 'text="BRIGHTNESS' /tmp/ui.xml && ! grep -q "NEEDS 'MODIFY" /tm
 tap_text "wi-fi"; sleep 3; shot 16c-wifi-panel
 if adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "$PKG"; then echo "WI-FI TILE OPENS ANDROID PANEL: FAIL" >> "$R"; else echo "WI-FI TILE OPENS ANDROID PANEL: PASS" >> "$R"; fi
 adb shell input keyevent KEYCODE_BACK; sleep 2
-cc; tap_text "agree and enable"; sleep 2
+cc; for i in 1 2 3 4 5; do if has "AGREE AND ENABLE"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*35/100)) 400; sleep 2; done
+tap_text "agree and enable"; sleep 2
 adb shell cmd notification allow_listener $PKG/com.crimson.launcher.notifications.CrimsonNotificationListener; sleep 3
 adb shell "cmd notification post -S bigtext -t 'Bank' otp1 '482913 is your OTP for login'" > /dev/null; sleep 1
 adb shell "cmd notification post -S bigtext -t 'Mega Sale' promo1 'Flat 50 percent off sale today only'" > /dev/null; sleep 1
@@ -427,7 +428,9 @@ LOCKLINE=$(grep -o "set flags=2 -> id=[0-9-]* homeId=[0-9-]* lockId=[0-9-]*" "$O
 LID=$(echo "$LOCKLINE" | sed -n 's/.*-> id=\([0-9-]*\).*/\1/p'); LKID=$(echo "$LOCKLINE" | sed -n 's/.*lockId=\([0-9-]*\).*/\1/p'); HB=$(echo "$LOCKLINE" | sed -n 's/.*homeId=\([0-9-]*\).*/\1/p')
 if [ -n "$LID" ] && [ "$LID" = "$LKID" ] && [ "$HB" != "$LID" ]; then echo "FLAG_LOCK SETS ONLY THE LOCK WALLPAPER (WallpaperManager ids): PASS" >> "$R"; else echo "FLAG_LOCK SETS ONLY THE LOCK WALLPAPER (WallpaperManager ids): FAIL" >> "$R"; fi
 # What Android itself shows on its lock screen afterwards.
+adb shell locksettings set-disabled false > /dev/null 2>&1
 adb shell input keyevent KEYCODE_SLEEP; sleep 3; adb shell input keyevent KEYCODE_WAKEUP; sleep 3; shot 17x-real-android-lock-screen
+adb shell dumpsys window | grep -m1 -i "mDreamingLockscreen\|isKeyguardShowing\|mShowingLockscreen" >> "$OUT/install.txt"
 python3 - "$OUT/17x-real-android-lock-screen.png" >> "$R" <<'PY'
 import sys
 from PIL import Image
@@ -436,7 +439,7 @@ px=list(im.crop((int(w*0.05),int(h*0.35),int(w*0.95),int(h*0.6))).getdata())
 teal=sum(1 for r,g,b in px if g>r+20 and b>r+20)
 print("ANDROID'S OWN LOCK SCREEN SHOWS THE APPLIED PHOTO:", "PASS" if teal > len(px)*0.25 else "FAIL", f"({teal}/{len(px)} teal px)")
 PY
-adb shell wm dismiss-keyguard; adb shell input keyevent 82; sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 2
+adb shell wm dismiss-keyguard; adb shell input keyevent 82; sleep 2; adb shell locksettings set-disabled true > /dev/null 2>&1; adb shell input keyevent KEYCODE_HOME; sleep 2
 # Home wallpaper is independent: apply a home crop, lock id must stay.
 adb logcat -c
 adb shell am start -n $ACT -a com.crimson.launcher.action.OPEN_PANEL --es panel CUSTOMIZE > /dev/null 2>&1; sleep 3
@@ -449,10 +452,12 @@ if [ -n "$HID" ] && [ "$HID" = "$HH" ] && [ "$HL" = "$LKID" ]; then echo "HOME A
 shot 17y-home-wallpaper-applied
 # Companion clock (section 2) and native settings shortcuts (section 3).
 panel LOCK_STUDIO
-for i in 1 2 3 4 5 6 7 8; do if has "OPEN COMPANION CLOCK NOW"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*40/100)) 300; sleep 1; done
+for i in 1 2 3 4 5 6 7 8; do if has "2 · CRIMSON COMPANION CLOCK"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*55/100)) 300; sleep 1; done
 check "SECTION 2: COMPANION CLOCK LABELLED EXPERIMENTAL" "2 · CRIMSON COMPANION CLOCK"
+adb shell input swipe $CX $((H*70/100)) $CX $((H*40/100)) 300; sleep 1
 for st in MATRIX REACTOR ANALOG VERTICAL ELEGANT; do tap_exact "$st"; sleep 1; done
 check "COMPANION PREVIEW RENDERS CHOSEN CLOCK" "Clock ELEGANT"; shot 17b-lock-companion
+for i in 1 2 3 4 5 6; do if has "OPEN COMPANION CLOCK NOW"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*50/100)) 300; sleep 1; done
 tap_text "open companion clock now"; sleep 3; shot 17c-companion-open
 if adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "CompanionClockActivity"; then echo "COMPANION CLOCK OPENS FROM ITS BUTTON: PASS" >> "$R"; else echo "COMPANION CLOCK OPENS FROM ITS BUTTON: FAIL" >> "$R"; fi
 adb shell input tap $CX $((H/2)); sleep 2
@@ -518,7 +523,8 @@ if adb install -r "$LITE_APK" >> "$OUT/install.txt" 2>&1; then echo "LITE INSTAL
 LPKG=com.crimson.ai.lite
 adb shell dumpsys package $LPKG | grep -E "permission|granted" > "$OUT/lite-package-permissions.txt"
 if grep -qE "READ_CONTACTS|RECORD_AUDIO|READ_CALENDAR|PACKAGE_USAGE_STATS|READ_MEDIA" "$OUT/lite-package-permissions.txt"; then echo "LITE: NO SENSITIVE PERMISSIONS ON DEVICE: FAIL" >> "$R"; else echo "LITE: NO SENSITIVE PERMISSIONS ON DEVICE: PASS" >> "$R"; fi
-if adb shell cmd notification allow_listener $LPKG/com.crimson.launcher.notifications.CrimsonNotificationListener 2>&1 | grep -qi "error\|unknown\|not"; then echo "LITE: NO NOTIFICATION LISTENER COMPONENT: PASS" >> "$R"; else adb shell dumpsys notification | grep -q "$LPKG" && echo "LITE: NO NOTIFICATION LISTENER COMPONENT: FAIL" >> "$R" || echo "LITE: NO NOTIFICATION LISTENER COMPONENT: PASS" >> "$R"; fi
+N_LIS=$(adb shell dumpsys package $LPKG | grep -c "NotificationListener")
+if [ "$N_LIS" = "0" ]; then echo "LITE: NO NOTIFICATION LISTENER COMPONENT ON DEVICE: PASS" >> "$R"; else echo "LITE: NO NOTIFICATION LISTENER COMPONENT ON DEVICE: FAIL ($N_LIS)" >> "$R"; fi
 adb shell cmd role add-role-holder android.app.role.HOME $LPKG 0 >> "$OUT/install.txt" 2>&1
 adb shell input keyevent KEYCODE_HOME; sleep 6
 check "LITE: HOME RENDERS" "SEARCH OR COMMAND"; shot 30-lite-home
