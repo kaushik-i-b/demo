@@ -121,7 +121,12 @@ private fun Editor(settings: LauncherSettings, id: ProfileId, spec: ProfileSpec,
     ChoiceRow(listOf<Boolean?>(null, true, false), spec.glyph, { when (it) { null -> "KEEP"; true -> "ON"; false -> "OFF" } }, { v -> set { it.copy(glyph = v) } })
     CText("HIDE CATEGORIES", size = 11.sp, color = c.textDim)
     val hidden = spec.hiddenCategories.orEmpty()
-    ChoiceRow(AppCategory.entries, null as AppCategory?, { (if (it in hidden) "■ " else "□ ") + it.title }, { cat -> set { it.copy(hiddenCategories = if (cat in hidden) hidden - cat else hidden + cat) } })
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        AppCategory.entries.forEach { cat ->
+            NeonButton((if (cat in hidden) "■ " else "□ ") + cat.title, { set { it.copy(hiddenCategories = if (cat in hidden) hidden - cat else hidden + cat) } }, active = cat in hidden, compact = true)
+        }
+    }
     Spacer(Modifier.height(6.dp))
     NeonButton("RESET TO DEFAULT", { update { s -> s.copy(profiles = s.profiles.copy(overrides = s.profiles.overrides - id)) } }, compact = true)
 }

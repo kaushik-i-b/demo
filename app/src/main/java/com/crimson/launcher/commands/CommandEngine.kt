@@ -16,6 +16,132 @@ sealed interface CommandAction {
     data object OpenDrawer : CommandAction
     /** Navigate to a Crimson panel by name (SETTINGS, LAB, THEME, WIDGETS, …). */
     data class OpenPanel(val panel: String) : CommandAction
+
+    // ---- Intelligence actions (entities resolved by the Android layer) ----
+    data class CallContact(val name: String) : CommandAction
+    data class MessageContact(val name: String, val whatsapp: Boolean) : CommandAction
+    data class FindDocuments(val query: String) : CommandAction
+    data class FindPhotos(val query: String) : CommandAction
+    data class SetPowerMode(val mode: com.crimson.launcher.domain.PowerMode) : CommandAction
+    data object ExitUltra : CommandAction
+    data class ApplyProfile(val profile: com.crimson.launcher.domain.ProfileId) : CommandAction
+    data class SetTheme(val preset: com.crimson.launcher.domain.ThemePreset) : CommandAction
+    /** null = toggle. */
+    data class Flashlight(val on: Boolean?) : CommandAction
+    data class OpenSettingsPage(val page: SettingsPage) : CommandAction
+    data class TalkToAssistant(val provider: com.crimson.launcher.domain.AssistantProvider, val prompt: String? = null) : CommandAction
+    /** null seconds = open the timer UI. */
+    data class StartTimer(val seconds: Int?) : CommandAction
+}
+
+enum class SettingsPage(val title: String) {
+    WIFI("WI-FI"), BLUETOOTH("BLUETOOTH"), DISPLAY("DISPLAY"), SOUND("SOUND"), BATTERY("BATTERY"), LOCATION("LOCATION"),
+    NOTIFICATIONS("NOTIFICATIONS"), APPS("APPS"), STORAGE("STORAGE"), DATA("MOBILE DATA"), HOTSPOT("HOTSPOT"), DND("DO NOT DISTURB"),
+}
+
+/** Actions that change something outside Crimson or switch modes: confirmed before running. */
+fun CommandAction.isSensitive(): Boolean = this is CommandAction.CallContact || this is CommandAction.MessageContact ||
+    (this is CommandAction.SetPowerMode && mode == com.crimson.launcher.domain.PowerMode.ULTRA) || this is CommandAction.ApplyProfile
+
+/**
+ * Intent router, step 1: deterministic parsing of everyday phone commands into typed actions.
+ * Entity resolution (which "Nick"), permission checks and execution happen in the Android layer.
+ */
+object IntentParser {
+    private val fillers = setOf("please", "pls", "can", "could", "you", "the", "my", "a", "an", "hey", "crimson", "now", "for", "me", "i", "want", "to")
+
+    private fun clean(s: String) = LocalCommandEngine.normalize(s).split(' ').filter { it.isNotBlank() && it !in fillers }.joinToString(" ")
+
+    private val colors = mapOf(
+        "red" to com.crimson.launcher.domain.ThemePreset.CRIMSON, "crimson" to com.crimson.launcher.domain.ThemePreset.CRIMSON,
+        "blue" to com.crimson.launcher.domain.ThemePreset.BLUE, "cyan" to com.crimson.launcher.domain.ThemePreset.CYAN,
+        "green" to com.crimson.launcher.domain.ThemePreset.MATRIX, "matrix" to com.crimson.launcher.domain.ThemePreset.MATRIX,
+        "purple" to com.crimson.launcher.domain.ThemePreset.VIOLET, "violet" to com.crimson.launcher.domain.ThemePreset.VIOLET,
+        "orange" to com.crimson.launcher.domain.ThemePreset.AMBER, "amber" to com.crimson.launcher.domain.ThemePreset.AMBER, "yellow" to com.crimson.launcher.domain.ThemePreset.AMBER,
+        "white" to com.crimson.launcher.domain.ThemePreset.MONO, "mono" to com.crimson.launcher.domain.ThemePreset.MONO, "monochrome" to com.crimson.launcher.domain.ThemePreset.MONO,
+    )
+    private val pages = mapOf(
+        "wifi" to SettingsPage.WIFI, "wi fi" to SettingsPage.WIFI, "bluetooth" to SettingsPage.BLUETOOTH, "display" to SettingsPage.DISPLAY,
+        "brightness" to SettingsPage.DISPLAY, "sound" to SettingsPage.SOUND, "volume" to SettingsPage.SOUND, "battery" to SettingsPage.BATTERY,
+        "location" to SettingsPage.LOCATION, "gps" to SettingsPage.LOCATION, "notification" to SettingsPage.NOTIFICATIONS, "notifications" to SettingsPage.NOTIFICATIONS,
+        "apps" to SettingsPage.APPS, "storage" to SettingsPage.STORAGE, "data" to SettingsPage.DATA, "mobile data" to SettingsPage.DATA,
+        "hotspot" to SettingsPage.HOTSPOT, "do not disturb" to SettingsPage.DND, "dnd" to SettingsPage.DND,
+    )
+    private val assistants = mapOf(
+        "chatgpt" to com.crimson.launcher.domain.AssistantProvider.CHATGPT, "chat gpt" to com.crimson.launcher.domain.AssistantProvider.CHATGPT, "gpt" to com.crimson.launcher.domain.AssistantProvider.CHATGPT,
+        "gemini" to com.crimson.launcher.domain.AssistantProvider.GEMINI, "claude" to com.crimson.launcher.domain.AssistantProvider.CLAUDE,
+        "perplexity" to com.crimson.launcher.domain.AssistantProvider.PERPLEXITY, "assistant" to com.crimson.launcher.domain.AssistantProvider.ANDROID_DEFAULT,
+        "google assistant" to com.crimson.launcher.domain.AssistantProvider.ANDROID_DEFAULT,
+    )
+    private val docWords = setOf("resume", "cv", "document", "documents", "doc", "docs", "pdf", "file", "files", "invoice", "report", "presentation", "spreadsheet")
+
+    fun parse(input: String): CommandAction? {
+        val q = clean(input)
+        if (q.isBlank()) return null
+        val w = q.split(' ')
+        val first = w.first()
+        val rest = w.drop(1).joinToString(" ")
+
+        // Calls / messages
+        if (first in setOf("call", "phone", "dial", "ring") && rest.isNotBlank()) return CommandAction.CallContact(rest.removeSuffix(" mobile").trim())
+        Regex("^(?:message|text|msg|send message|send whatsapp|whatsapp|wa)\\s+(.+?)(?:\\s+(?:on|via|using|in)\\s+(whatsapp|sms|text|messages))?$").find(q)?.let { m ->
+            val name = m.groupValues[1].removePrefix("to ").trim()
+            val via = m.groupValues[2]
+            val wa = first == "whatsapp" || first == "wa" || via == "whatsapp"
+            if (name.isNotBlank()) return CommandAction.MessageContact(name, wa)
+        }
+        // Flashlight
+        if (w.any { it == "flashlight" || it == "torch" || it == "flash" }) {
+            return CommandAction.Flashlight(when { "off" in w || "disable" in w -> false; "on" in w || "enable" in w || "turn" in w && "off" !in w -> true; else -> null })
+        }
+        // Timers: "start timer 5 minutes", "set a timer for 90 seconds"
+        if ("timer" in w) {
+            val n = Regex("(\\d+)\\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)?").find(q)
+            val secs = n?.let {
+                val v = it.groupValues[1].toInt()
+                when (it.groupValues[2].firstOrNull()) { 'h' -> v * 3600; 's' -> v; else -> v * 60 }
+            }
+            return CommandAction.StartTimer(secs)
+        }
+        // Power modes and profiles
+        if ("ultra" in w) return if ("exit" in w || "off" in w || "disable" in w || "leave" in w) CommandAction.ExitUltra else CommandAction.SetPowerMode(com.crimson.launcher.domain.PowerMode.ULTRA)
+        if ("mode" in w || "profile" in w) {
+            com.crimson.launcher.domain.ProfileId.entries.firstOrNull { it.title.lowercase() in w }?.let { p ->
+                if ("profile" in w || p != com.crimson.launcher.domain.ProfileId.PERFORMANCE) return CommandAction.ApplyProfile(p)
+            }
+            when {
+                "performance" in w -> return CommandAction.SetPowerMode(com.crimson.launcher.domain.PowerMode.PERFORMANCE)
+                "balanced" in w -> return CommandAction.SetPowerMode(com.crimson.launcher.domain.PowerMode.BALANCED)
+                "saver" in w || "saving" in w -> return CommandAction.SetPowerMode(com.crimson.launcher.domain.PowerMode.SAVER)
+            }
+        }
+        // Theme colour
+        if ("theme" in w || "color" in w || "colour" in w || "accent" in w) {
+            w.firstNotNullOfOrNull { colors[it] }?.let { return CommandAction.SetTheme(it) }
+        }
+        // Settings pages: "open bluetooth settings", "bluetooth settings"
+        if ("settings" in w || "setting" in w) {
+            val topic = q.replace("open", "").replace("settings", "").replace("setting", "").replace("show", "").trim()
+            pages[topic]?.let { return CommandAction.OpenSettingsPage(it) }
+        }
+        // Assistants: "talk to chatgpt", "ask gemini what is…", "open claude"
+        if (first in setOf("talk", "ask", "chat", "open", "launch") || "assistant" in w) {
+            val tail = w.drop(1).joinToString(" ").removePrefix("with ").trim()
+            assistants.entries.sortedByDescending { it.key.length }.firstOrNull { (k, _) -> tail == k || tail.startsWith("$k ") }?.let { (k, p) ->
+                if (first == "open" || first == "launch") { if (tail == k && p != com.crimson.launcher.domain.AssistantProvider.ANDROID_DEFAULT) return CommandAction.TalkToAssistant(p) }
+                else return CommandAction.TalkToAssistant(p, tail.removePrefix(k).trim().ifBlank { null })
+            }
+        }
+        // Finding photos / documents
+        Regex("^(?:find|show|search|open)?\\s*(?:photos?|pictures?|pics|images?|videos?)\\s*(?:from|of|in|at)?\\s*(.*)$").find(q)?.let { m ->
+            if (w.any { it.startsWith("photo") || it.startsWith("picture") || it == "pics" || it.startsWith("image") || it.startsWith("video") }) return CommandAction.FindPhotos(m.groupValues[1].trim())
+        }
+        if ((first == "find" || first == "search" || first == "open") && w.drop(1).any { it in docWords }) {
+            val term = w.drop(1).filter { it !in setOf("document", "documents", "file", "files", "doc", "docs") }.joinToString(" ")
+            return CommandAction.FindDocuments(term.ifBlank { rest })
+        }
+        return null
+    }
 }
 
 data class CommandSuggestion(
@@ -78,6 +204,11 @@ class LocalCommandEngine : CommandEngine {
             out += CommandSuggestion(title, sub, action, score)
         }
 
+        // --- Typed intelligence actions first (deterministic) ---
+        IntentParser.parse(input)?.let { a ->
+            out += CommandSuggestion(describe(a), "CRIMSON INTELLIGENCE · OFFLINE", a, 0.985f)
+        }
+
         // --- System intents ---
         if ("battery" in all || "charge" in all || "charging" in all || target == "power") {
             add("BATTERY STATUS", "Live battery telemetry", CommandAction.ShowBattery, 0.97f)
@@ -122,6 +253,22 @@ class LocalCommandEngine : CommandEngine {
     }
 
     companion object {
+        fun describe(a: CommandAction): String = when (a) {
+            is CommandAction.CallContact -> "CALL ${a.name.uppercase()}"
+            is CommandAction.MessageContact -> "MESSAGE ${a.name.uppercase()}" + if (a.whatsapp) " ON WHATSAPP" else ""
+            is CommandAction.FindDocuments -> "FIND DOCUMENTS: ${a.query.uppercase()}"
+            is CommandAction.FindPhotos -> "FIND PHOTOS: ${a.query.uppercase().ifBlank { "ALL" }}"
+            is CommandAction.SetPowerMode -> "${a.mode.title} MODE"
+            CommandAction.ExitUltra -> "EXIT ULTRA MODE"
+            is CommandAction.ApplyProfile -> "${a.profile.title} PROFILE"
+            is CommandAction.SetTheme -> "THEME: ${a.preset.title}"
+            is CommandAction.Flashlight -> "FLASHLIGHT " + when (a.on) { true -> "ON"; false -> "OFF"; null -> "TOGGLE" }
+            is CommandAction.OpenSettingsPage -> "OPEN ${a.page.title} SETTINGS"
+            is CommandAction.TalkToAssistant -> "TALK TO ${a.provider.title}" + (a.prompt?.let { ": ${it.uppercase()}" } ?: "")
+            is CommandAction.StartTimer -> a.seconds?.let { s -> "TIMER " + if (s >= 60 && s % 60 == 0) "${s / 60} MIN" else "$s SEC" } ?: "OPEN TIMER"
+            else -> a.toString()
+        }
+
         fun normalize(s: String): String =
             s.lowercase().replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
 
