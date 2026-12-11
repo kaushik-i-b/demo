@@ -40,6 +40,20 @@ PY
   sleep 2
 }
 
+tap_exact() {  # tap the first node whose text is exactly $1 (case-sensitive)
+  dump
+  python3 - "$1" <<'PY'
+import re,sys,subprocess,xml.etree.ElementTree as E
+want=sys.argv[1]
+root=E.parse('/tmp/ui.xml').getroot()
+for n in root.iter('node'):
+  if (n.get('text') or '') == want:
+    x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds'))); subprocess.run(['adb','shell','input','tap',str((x1+x2)//2),str((y1+y2)//2)]); print('HIT',want); break
+else: print('MISS',want)
+PY
+  sleep 2
+}
+
 # --- Animated screenshots (full motion) ---
 shot 01-home
 adb shell input swipe $CX $((H*58/100)) $CX $((H*22/100)) 250; sleep 3; shot 02-drawer-swipe-attempt1
@@ -115,7 +129,7 @@ openfind; adb shell input text "activate%sultra%smode"; sleep 2; tap_text "ultra
 check "SENSITIVE ACTION ASKS FOR CONFIRMATION" "ACTIVATE ULTRA MODE?"; shot 11e-confirm; tap_text "cancel"; sleep 1
 openfind; adb shell input text "change%smy%stheme%sto%sblue"; sleep 2; check "INTENT PARSER: THEME" "THEME: PLASMA BLUE"; tap_text "theme: plasma blue"; sleep 2; shot 11f-theme-blue
 openfind; adb shell input text "start%sa%stimer%sfor%s5%sminutes"; sleep 2; check "INTENT PARSER: TIMER" "TIMER 5 MIN"
-openfind; adb shell input text "call%snick"; sleep 2; tap_text "call nick"; sleep 3
+openfind; adb shell input text "call%snick"; sleep 2; tap_exact "CALL NICK"; sleep 3
 check "CONTACT ACTION WITHOUT PERMISSION -> SEARCH SOURCES" "SEARCH SOURCES"
 tap_text "search contacts"; sleep 3; shot 11g-permission-dialog
 if has "Allow"; then echo "PROGRESSIVE PERMISSION DIALOG SHOWN: PASS" >> "$R"; tap_text "allow"; sleep 2; else echo "PROGRESSIVE PERMISSION DIALOG SHOWN: FAIL" >> "$R"; fi
