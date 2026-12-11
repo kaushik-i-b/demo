@@ -282,6 +282,7 @@ private fun glyphFor(id: ControlId) = when (id) {
     ControlId.SETTINGS -> "⚙"; ControlId.MEDIA_OUTPUT -> "♪"
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun AddTiles(cc: ControlCentreSettings, glyph: Boolean, a: ControlCentreActions) {
     val missing = ControlId.entries.filter { it !in cc.tiles && (it != ControlId.GLYPH || glyph) }

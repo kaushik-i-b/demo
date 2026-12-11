@@ -184,8 +184,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val notifications = NotificationState.items
     /** Category requested by a command ("show work notifications"); consumed by the dashboard. */
     val notifFilter = MutableStateFlow<com.crimson.launcher.domain.NotifCategory?>(null)
-    val panelRequests = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
-    fun requestPanel(name: String) { panelRequests.tryEmit(name) }
 
     fun refreshControls() {
         controlStates.value = controls.read(torchOn.value, settings.value.power.mode == PowerMode.ULTRA)

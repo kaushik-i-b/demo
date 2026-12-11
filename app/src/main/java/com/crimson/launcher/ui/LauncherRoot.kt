@@ -158,7 +158,6 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
 
     LaunchedEffect(Unit) { vm.homeEvents.collect { goHome() } }
     LaunchedEffect(Unit) { vm.assistEvents.collect { menuKey = null; customizeOpen = false; commandVoice = true; panel = Panel.COMMAND } }
-    LaunchedEffect(Unit) { vm.panelEvents.collect { name -> panel = runCatching { Panel.valueOf(name) }.getOrDefault(Panel.HOME) } }
     LaunchedEffect(Unit) { vm.messages.collectLatest { toast = it; delay(2600); toast = null } }
     LaunchedEffect(settings.wallpaper) { host.onWallpaperMode(settings.wallpaper == WallpaperMode.SYSTEM) }
 
@@ -197,7 +196,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
     }
 
     LaunchedEffect(Unit) {
-        vm.panelRequests.collect { name ->
+        vm.panelEvents.collect { name ->
             parentPanel = null; menuKey = null; folderId = null
             if (name == "CONTROL") vm.ccOpenLatencyMs.value = -android.os.SystemClock.uptimeMillis()
             panel = runCatching { Panel.valueOf(name) }.getOrDefault(Panel.HOME)
