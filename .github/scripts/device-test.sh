@@ -505,6 +505,26 @@ try:
 except Exception as e: print("METRIC v21 parse failed", e)
 PY
 adb shell input keyevent KEYCODE_HOME; sleep 2
+# --- v2.1.1: installed apps never vanish silently (profile-hidden apps are explained and recoverable) ---
+adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "cfg"; sleep 2; tap_exact "SYSTEM"; sleep 2; tap_text "profiles"; sleep 2
+dump; python3 - <<'PY'
+import re,subprocess,xml.etree.ElementTree as E
+n=[x for x in E.parse('/tmp/ui.xml').getroot().iter('node') if (x.get('text') or '') in ('APPLY','ACTIVE')]
+if len(n)>2:
+  x1,y1,x2,y2=map(int,re.findall(r'\d+',n[2].get('bounds'))); subprocess.run(['adb','shell','input','tap',str((x1+x2)//2),str((y1+y2)//2)])
+PY
+sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 3
+check "DRAWER EXPLAINS APPS HIDDEN BY A PROFILE" "APPS HIDDEN BY PROFILE SLEEP"; shot 24a-hidden-banner
+tap_edit 0; adb shell input text "youtube"; sleep 2
+check "SEARCHING A HIDDEN APP NAMES THE REASON" "HIDDEN BY PROFILE SLEEP"; shot 24b-hidden-search-hit
+tap_exact "SHOW"; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell input keyevent KEYCODE_HOME; sleep 2; tap_text "apps"; sleep 2; tap_edit 0; adb shell input text "youtube"; sleep 2
+dump; if grep -q 'text="YouTube"' /tmp/ui.xml && ! grep -q "HIDDEN BY PROFILE" /tmp/ui.xml; then echo "ONE TAP SHOWS THE HIDDEN APP AGAIN: PASS" >> "$R"; else echo "ONE TAP SHOWS THE HIDDEN APP AGAIN: FAIL" >> "$R"; fi
+adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_HOME; sleep 2
+tap_text "cfg"; sleep 2; tap_exact "SYSTEM"; sleep 2
+for i in 1 2 3; do if has "APP LIST CHECK"; then break; fi; adb shell input swipe $CX $((H*80/100)) $CX $((H*40/100)) 300; sleep 1; done
+check "CFG › SYSTEM APP LIST CHECK" "APPS WITH AN APP ICON"; shot 24c-app-list-check
+tap_text "profiles"; sleep 2; tap_text "leave profile"; sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 2
 # --- Ultra mode ---
 tap_text "cfg"; sleep 2; tap_text "power"; sleep 2; tap_text "ultra"; sleep 3
 check "ULTRA MODE ENGAGES" "EXIT ULTRA MODE"; shot 12-ultra

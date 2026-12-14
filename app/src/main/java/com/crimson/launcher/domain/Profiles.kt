@@ -30,7 +30,8 @@ object Profiles {
         p.searchContacts?.let { n = n.copy(search = n.search.copy(contacts = it && n.search.contacts || it && s.search.contacts)) }
         p.searchMedia?.let { n = n.copy(search = n.search.copy(media = it && s.search.media)) }
         p.searchHistory?.let { n = n.copy(search = n.search.copy(history = it)) }
-        return n.copy(profiles = n.profiles.copy(active = id, hiddenCategories = p.hiddenCategories ?: n.profiles.hiddenCategories))
+        // A profile without its own hidden list hides nothing (v2.1.1 fix: it used to inherit the previous profile's list).
+        return n.copy(profiles = n.profiles.copy(active = id, hiddenCategories = p.hiddenCategories ?: emptyList()))
     }
 
     /** Leaves the profile; restores visibility of hidden categories, keeps other settings. */

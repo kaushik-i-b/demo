@@ -74,12 +74,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun lockPrivate() { privateUnlocked.value = false }
 
     val apps: StateFlow<List<AppEntry>> = combine(allApps, settings, privateUnlocked) { apps, s, unlocked ->
-        val hiddenCats = s.profiles.hiddenCategories.map { it.canonical }.toSet()
-        val private = s.drawer.privateApps.toSet()
-        apps.filter { a ->
-            s.appOverrides[a.key]?.hidden != true && a.category.canonical !in hiddenCats && (a.key !in private)
-        }
+        apps.filter { a -> com.crimson.launcher.domain.Visibility.reasonOf(a, s) == null }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Which installed apps are not shown, and why (drawer banner, search hints, CFG › System). */
+    val visibility: StateFlow<com.crimson.launcher.domain.Visibility.Report?> = combine(allApps, settings) { apps, s ->
+        com.crimson.launcher.domain.Visibility.report(apps, s)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun showHidden(app: AppEntry) {
+        when (com.crimson.launcher.domain.Visibility.reasonOf(app, settings.value)) {
+            com.crimson.launcher.domain.Visibility.Reason.HIDDEN_BY_YOU -> setOverride(app.key) { it.copy(hidden = false) }
+            com.crimson.launcher.domain.Visibility.Reason.PROFILE -> updateSettings { s -> s.copy(profiles = s.profiles.copy(hiddenCategories = s.profiles.hiddenCategories.filter { it.canonical != app.category.canonical })) }
+            com.crimson.launcher.domain.Visibility.Reason.PRIVATE -> togglePrivate(app.key)
+            null -> Unit
+        }
+        toast("${app.label.uppercase()} IS VISIBLE AGAIN")
+    }
+
+    fun showAllProfileHidden() = updateSettings { s -> s.copy(profiles = s.profiles.copy(hiddenCategories = emptyList())) }
 
     /** Apps in the private folder; only exposed to the UI while unlocked. */
     val privateApps: StateFlow<List<AppEntry>> = combine(allApps, settings, privateUnlocked) { apps, s, unlocked ->

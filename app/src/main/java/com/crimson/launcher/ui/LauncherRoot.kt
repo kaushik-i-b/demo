@@ -380,6 +380,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                     val frequent by vm.frequentApps.collectAsStateWithLifecycle()
                     val privateApps by vm.privateApps.collectAsStateWithLifecycle()
                     val privateUnlocked by vm.privateUnlocked.collectAsStateWithLifecycle()
+                    val drawerVisibility by vm.visibility.collectAsStateWithLifecycle()
                     val now0 = remember { System.currentTimeMillis() }
                     LaunchedEffect(Unit) { vm.refreshUsage() }
                     val activity = context as? android.app.Activity
@@ -388,6 +389,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                             apps = apps, recents = recents, frequent = frequent,
                             newlyInstalled = remember(apps) { com.crimson.launcher.domain.DrawerModel.recentlyInstalled(apps, now0) },
                             privateApps = privateApps, privateUnlocked = privateUnlocked,
+                            visibility = drawerVisibility,
                         ),
                         settings = settings,
                         query = drawerQuery, onQuery = { drawerQuery = it },
@@ -411,6 +413,8 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                                 else com.crimson.launcher.launcher.PrivateAuth.authenticate(activity) { ok, msg -> if (ok) vm.privateUnlocked.value = true else msg?.let { vm.toast(it) } }
                             },
                             lockPrivate = { vm.lockPrivate() },
+                            showHidden = { app -> vm.showHidden(app) },
+                            showAllProfileHidden = { vm.showAllProfileHidden(); vm.toast("ALL PROFILE-HIDDEN APPS ARE VISIBLE") },
                         ),
                     )
                 }
@@ -597,6 +601,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostCallbacks, extraPanels: ExtraP
                         allApps = allApps,
                         essentialApps = settings.power.essentialApps.orEmpty().mapNotNull { allByKey[it] },
                         hiddenApps = allApps.filter { settings.appOverrides[it.key]?.hidden == true },
+                        visibility = vm.visibility.collectAsStateWithLifecycle().value,
                         iconPacks = remember { vm.iconPacks.installed() },
                         assistants = remember(resumed) { Assistants.installed(context) },
                         notificationAccess = notifGranted,

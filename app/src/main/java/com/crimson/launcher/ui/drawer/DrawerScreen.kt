@@ -123,6 +123,8 @@ class DrawerActions(
     val restoreBuiltIns: () -> Unit,
     val unlockPrivate: () -> Unit,
     val lockPrivate: () -> Unit,
+    val showHidden: (AppEntry) -> Unit = {},
+    val showAllProfileHidden: () -> Unit = {},
 )
 
 class DrawerData(
@@ -132,6 +134,8 @@ class DrawerData(
     val newlyInstalled: List<AppEntry>,
     val privateApps: List<AppEntry>,
     val privateUnlocked: Boolean,
+    /** Installed apps not shown and why (private-folder apps are never named here). */
+    val visibility: com.crimson.launcher.domain.Visibility.Report? = null,
 )
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -192,6 +196,7 @@ fun DrawerScreen(
             if (oneHanded) Spacer(Modifier.height(4.dp))
             Header(data.apps.size, d.layout, editing, { editing = it }, a)
             if (!oneHanded) SearchBox(query, onQuery, !preview && (focusSearch || d.autoKeyboard || d.layout == DrawerLayout.SEARCH_FIRST), filtered, a)
+            if (!preview && query.isBlank()) HiddenBanner(data.visibility, a)
             if (hasWork && d.separateWork) {
                 Spacer(Modifier.height(8.dp))
                 ChoiceRow(listOf(false, true), workTab, { if (it) "WORK" else "PERSONAL" }, { workTab = it })
@@ -199,7 +204,11 @@ fun DrawerScreen(
             Spacer(Modifier.height(8.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    query.isNotBlank() || categoryId != null -> ResultsGrid(filtered, query, categoryId, settings, iconSize, closeOnPull, a, onCategory)
+                    query.isNotBlank() || categoryId != null -> ResultsGrid(filtered, query, categoryId, settings, iconSize, closeOnPull, a, onCategory,
+                        hiddenMatches = if (query.isBlank()) emptyList() else data.visibility?.let { v ->
+                            val pool = v.hidden[com.crimson.launcher.domain.Visibility.Reason.PROFILE].orEmpty() + v.hidden[com.crimson.launcher.domain.Visibility.Reason.HIDDEN_BY_YOU].orEmpty()
+                            filterApps(pool, query, null, settings).take(4)
+                        }.orEmpty(), visibility = data.visibility)
                     d.layout == DrawerLayout.CATEGORIES -> CategoriesLayout(
                         sections, data, settings, iconSize, editing, closeOnPull, a, headerBounds,
                         onDrag = { app, pos -> dragApp = app; dragPos = pos },
@@ -240,6 +249,27 @@ private fun pullToClose(enabled: Boolean, close: () -> Unit) = object : NestedSc
             if (acc > 260f) { acc = 0f; close() }
         } else if (consumed.y != 0f) acc = 0f
         return Offset.Zero
+    }
+}
+
+@Composable
+private fun HiddenBanner(v: com.crimson.launcher.domain.Visibility.Report?, a: DrawerActions) {
+    val c = LocalCrimson.current
+    v ?: return
+    val byProfile = v.hidden[com.crimson.launcher.domain.Visibility.Reason.PROFILE].orEmpty()
+    val byYou = v.hidden[com.crimson.launcher.domain.Visibility.Reason.HIDDEN_BY_YOU].orEmpty()
+    if (byProfile.isEmpty() && byYou.isEmpty()) return
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp).testTag("drawer_hidden_banner")
+            .neonPlate(c.warn.copy(alpha = 0.7f), c.surface.copy(alpha = 0.9f), remember { ChamferShape(8.dp) }, glow = 0.2f).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            if (byProfile.isNotEmpty()) CText("${byProfile.size} APPS HIDDEN BY PROFILE ${v.profile?.title ?: ""}: " + v.profileCategories.joinToString(", ") { it.title },
+                size = 10.sp, color = c.warn, spacing = 0.5.sp, maxLines = 2)
+            if (byYou.isNotEmpty()) CText("${byYou.size} HIDDEN BY YOU · CFG › ICONS TO RESTORE", size = 10.sp, color = c.textDim, spacing = 0.5.sp)
+        }
+        if (byProfile.isNotEmpty()) NeonButton("SHOW ALL", a.showAllProfileHidden, compact = true)
     }
 }
 
@@ -531,9 +561,24 @@ private fun FoldersLayout(sections: List<DrawerSection>, data: DrawerData, setti
 }
 
 @Composable
-private fun ResultsGrid(apps: List<AppEntry>, query: String, categoryId: String?, settings: LauncherSettings, size: androidx.compose.ui.unit.Dp, pull: NestedScrollConnection, a: DrawerActions, onCategory: (String?) -> Unit) {
+private fun ResultsGrid(apps: List<AppEntry>, query: String, categoryId: String?, settings: LauncherSettings, size: androidx.compose.ui.unit.Dp, pull: NestedScrollConnection, a: DrawerActions, onCategory: (String?) -> Unit,
+    hiddenMatches: List<AppEntry> = emptyList(), visibility: com.crimson.launcher.domain.Visibility.Report? = null) {
     val c = LocalCrimson.current
     Column(Modifier.fillMaxSize()) {
+        // An installed app hidden by a profile or by you is named, with one tap to show it again.
+        hiddenMatches.forEach { h ->
+            val why = if (visibility?.hidden?.get(com.crimson.launcher.domain.Visibility.Reason.HIDDEN_BY_YOU)?.contains(h) == true) "HIDDEN BY YOU"
+                else "HIDDEN BY PROFILE ${visibility?.profile?.title ?: ""} (${h.category.canonical.title})".replace("  ", " ")
+            Row(Modifier.fillMaxWidth().testTag("drawer_hidden_hit").padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(h, settings.iconStyle, 30.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    CText(h.label, size = 13.sp, color = c.text)
+                    CText(why, size = 9.sp, color = c.warn, spacing = 0.5.sp, maxLines = 2)
+                }
+                NeonButton("SHOW", { a.showHidden(h) }, compact = true)
+            }
+        }
         if (categoryId != null) Row(verticalAlignment = Alignment.CenterVertically) {
             CText(DrawerModel.title(categoryId, settings.drawer), Modifier.weight(1f), size = 14.sp, color = c.accent, family = CrimsonFonts.orbitron, weight = FontWeight.Bold, spacing = 2.sp)
             NeonButton("ALL APPS", { onCategory(null) }, compact = true)

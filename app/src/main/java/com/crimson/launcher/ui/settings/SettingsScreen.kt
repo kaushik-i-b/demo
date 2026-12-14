@@ -103,6 +103,7 @@ class SettingsData(
     val allApps: List<AppEntry>,
     val essentialApps: List<AppEntry>,
     val hiddenApps: List<AppEntry>,
+    val visibility: com.crimson.launcher.domain.Visibility.Report? = null,
     val iconPacks: List<IconPackInfo>,
     val assistants: List<AssistantProvider>,
     val notificationAccess: Boolean,
@@ -139,7 +140,7 @@ fun SettingsScreen(
                     Tab.GESTURES -> GesturesTab(settings, u)
                     Tab.POWER -> PowerTab(settings, data, actions)
                     Tab.AI -> AiTab(settings, data, u)
-                    Tab.SYSTEM -> SystemTab(actions)
+                    Tab.SYSTEM -> SystemTab(actions, data)
                 }
                 Spacer(Modifier.height(30.dp))
             }
@@ -399,8 +400,18 @@ private fun AiTab(settings: LauncherSettings, data: SettingsData, u: ((LauncherS
 }
 
 @Composable
-private fun SystemTab(actions: SettingsActions) {
+private fun SystemTab(actions: SettingsActions, data: SettingsData) {
     val c = LocalCrimson.current
+    data.visibility?.let { v ->
+        Group("APP LIST CHECK") {
+            val R = com.crimson.launcher.domain.Visibility.Reason
+            CText("ANDROID GIVES CRIMSON ${v.total} APPS WITH AN APP ICON (ALL PROFILES). SHOWN: ${v.shown}.", size = 12.sp, color = c.text, maxLines = 2)
+            v.hidden[R.PROFILE]?.let { l -> CText("HIDDEN BY PROFILE ${v.profile?.title ?: ""} (${v.profileCategories.joinToString { it.title }}): ${l.size} — " + l.take(12).joinToString { it.label }, size = 11.sp, color = c.warn, maxLines = 4) }
+            v.hidden[R.HIDDEN_BY_YOU]?.let { l -> CText("HIDDEN BY YOU: ${l.size} — " + l.take(12).joinToString { it.label }, size = 11.sp, color = c.textDim, maxLines = 4) }
+            v.hidden[R.PRIVATE]?.let { l -> CText("IN THE PRIVATE FOLDER: ${l.size}", size = 11.sp, color = c.textDim) }
+            CText("ANDROID SETTINGS › APPS COUNTS MORE: IT ALSO LISTS PACKAGES WITHOUT AN APP ICON (SYSTEM SERVICES, GOOGLE PLAY SERVICES, CARRIER AND OVERLAY PACKAGES). THOSE CANNOT BE OPENED, SO NO LAUNCHER SHOWS THEM.", size = 10.sp, color = c.textDim, spacing = 0.5.sp, maxLines = 5)
+        }
+    }
     Group("MODULES") {
         NeonButton("UNIVERSAL SEARCH SOURCES", actions.openSearchSettings, Modifier.fillMaxWidth(), compact = true); Spacer(Modifier.height(8.dp))
         NeonButton("PROFILES", actions.openProfiles, Modifier.fillMaxWidth(), compact = true); Spacer(Modifier.height(8.dp))
