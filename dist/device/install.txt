@@ -2,7 +2,7 @@ Performing Streamed Install
 Success
 Success
 --------- beginning of main
-12-11 19:59:03.683 10994 11019 I CrimsonPhoto: import ok in 736 ms
+12-14 23:54:24.335 11012 11039 I CrimsonPhoto: import ok in 417 ms
     mShowingDream=false mDreamingLockscreen=true
 Performing Streamed Install
 Success

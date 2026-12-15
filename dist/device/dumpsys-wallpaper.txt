@@ -4,7 +4,7 @@ System wallpaper state:
  User 0: id=2: mWhich=3: mSystemWasBoth=false
  Display state:
   displayId=0
-  mWidth=2400  mHeight=2400
+  mWidth=4800  mHeight=2400
   mPadding=Rect(0, 0 - 0, 0)
   mCropHint=Rect(0, 0 - 0, 0)
   mName=
@@ -13,17 +13,17 @@ System wallpaper state:
   mWallpaperDimAmount=0.0
   isColorExtracted=false
   mUidToDimAmount:
-  Wallpaper connection com.android.server.wallpaper.WallpaperManagerService$WallpaperConnection@35fdca8:
+  Wallpaper connection com.android.server.wallpaper.WallpaperManagerService$WallpaperConnection@4e1acf7:
      mDisplayId=0
-     mToken=android.os.Binder@4e52797
-     mEngine=android.service.wallpaper.IWallpaperEngine$Stub$Proxy@dcf1dd2
-    mService=android.service.wallpaper.IWallpaperService$Stub$Proxy@eb1dea3
-    mLastDiedTime=-1428008
+     mToken=android.os.Binder@1fd6451
+     mEngine=android.service.wallpaper.IWallpaperEngine$Stub$Proxy@62030cf
+    mService=android.service.wallpaper.IWallpaperService$Stub$Proxy@9ae0a5c
+    mLastDiedTime=-1364960
 Lock wallpaper state:
  User 0: id=3: mWhich=2: mSystemWasBoth=true
  Display state:
   displayId=0
-  mWidth=2400  mHeight=2400
+  mWidth=4800  mHeight=2400
   mPadding=Rect(0, 0 - 0, 0)
   mCropHint=Rect(0, 0 - 0, 0)
   mName=
@@ -36,7 +36,7 @@ Fallback wallpaper state:
  User 0: id=1: mWhich=1: mSystemWasBoth=false
  Display state:
   displayId=0
-  mWidth=2400  mHeight=2400
+  mWidth=4800  mHeight=2400
   mPadding=Rect(0, 0 - 0, 0)
   mCropHint=Rect(0, 0 - 0, 0)
   mName=
@@ -45,7 +45,7 @@ Fallback wallpaper state:
   mWallpaperDimAmount=0.0
   isColorExtracted=false
   mUidToDimAmount:
-  Wallpaper connection com.android.server.wallpaper.WallpaperManagerService$WallpaperConnection@d11430b:
-    mService=android.service.wallpaper.IWallpaperService$Stub$Proxy@8a3a5a0
-    mLastDiedTime=-1428008
+  Wallpaper connection com.android.server.wallpaper.WallpaperManagerService$WallpaperConnection@e1c9090:
+    mService=android.service.wallpaper.IWallpaperService$Stub$Proxy@56aa165
+    mLastDiedTime=-1364960
 mIsLockscreenLiveWallpaperEnabled=false
